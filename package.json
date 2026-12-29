@@ -1,0 +1,62 @@
+{
+  "name": "cursor-chats-history",
+  "displayName": "Cursor Chats History",
+  "description": "Browse Cursor plans and chats in the primary sidebar, grouped as plan-to-chat or chat-to-plan trees.",
+  "version": "1.0.0",
+  "publisher": "coderm4ster",
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "icon": "media/icon.png",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/coderm4ster/cursor-chats-history.git"
+  },
+  "bugs": {
+    "url": "https://github.com/coderm4ster/cursor-chats-history/issues"
+  },
+  "homepage": "https://github.com/coderm4ster/cursor-chats-history#readme",
+  "extensionKind": [
+    "ui"
+  ],
+  "activationEvents": [
+    "onView:cursorChatsHistoryView"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "cursor-chats-history",
+          "title": "Cursor Chats History",
+          "icon": "media/history.svg"
+        }
+      ]
+    },
+    "views": {
+      "cursor-chats-history": [
+        {
+          "id": "cursorChatsHistoryView",
+          "name": "History",
+          "type": "webview"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "npm run compile && node --test out/test/catalog.test.js out/test/db-parse.test.js out/test/filter-sort.test.js out/test/frontmatter.test.js out/test/group.test.js out/test/open.test.js",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.105.0",
+    "typescript": "^5.7.0"
+  }
+}

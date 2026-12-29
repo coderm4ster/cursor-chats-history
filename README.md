@@ -1,0 +1,53 @@
+# Cursor Chats History
+
+Browse past Cursor plans and chats from the primary sidebar. Switch between a plan-to-chat tree and a chat-to-plan tree, filter by project, sort the roots, and search titles in real time.
+
+This extension only reads local Cursor data. It does not upload chats or plans, and it never writes to Cursor databases.
+
+## Features
+
+- Activity Bar view with **Plans** and **Chats** trees
+- Two-level tree: a plan with its related chats, or a chat with its related plans
+- Project filter: current project, workspace projects, or all known projects
+- Project grouping when the All projects filter is selected or a multi-root workspace is open
+- Sort roots by name or modification date, ascending or descending
+- Search that matches root titles only
+- Plan icons that show whether a plan is still in progress or completed
+- Colored icons: blue for chats, orange for open plans, and green for completed plans
+
+## Installation
+
+### Cursor
+
+Cursor uses the Open VSX registry. Open the Extensions view (`Ctrl+Shift+X`), search for **Cursor Chats History**, and install it.
+
+### From a VSIX
+
+```bash
+cursor --install-extension cursor-chats-history-1.0.0.vsix
+```
+
+## Usage
+
+1. Click the **Cursor Chats History** icon in the Activity Bar.
+2. Use **Plans** or **Chats** to switch the tree.
+3. Filter by the current project, selected workspace folders, or all projects.
+4. Sort the root items and type in the search box at the bottom of the panel.
+5. Click a plan to open the `.plan.md` file. Click a chat to reopen the conversation.
+
+By default the list is scoped to the open project, or to every folder in a multi-root workspace. The global **All projects** filter is never the default.
+
+## Requirements
+
+- Cursor / VS Code `^1.105.0`
+- Local Cursor history stored in the editor user-data directory
+
+## Extension Settings
+
+This extension does not contribute settings. View, filter, sort, and search state are remembered per workspace.
+
+## Release Notes
+
+### 1.0.0
+
+Initial release.

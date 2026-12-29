@@ -1,0 +1,266 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import { DatabaseSync } from 'node:sqlite';
+import {
+    ComposerHeaderRow,
+    CursorSnapshot,
+    OfsPlanLink,
+    PlanRegistryEntry,
+    UriLike,
+    WorkspaceIdentifier,
+    WorkspaceManifest,
+} from '../model/types';
+import { getGlobalDbPath, getWorkspaceStorageDir } from './paths';
+
+const BUSY_RETRY_MS = [150, 300, 500];
+
+export class CursorDbError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'CursorDbError';
+    }
+}
+
+export async function readCursorSnapshot(dbPath: string = getGlobalDbPath()): Promise<CursorSnapshot> {
+    const headersAndRegistry = await withBusyRetry(() => readDatabase(dbPath));
+    const manifests = readWorkspaceManifests(getWorkspaceStorageDir());
+    return { ...headersAndRegistry, manifests };
+}
+
+function readDatabase(dbPath: string): Omit<CursorSnapshot, 'manifests'> {
+    if (!fs.existsSync(dbPath)) {
+        throw new CursorDbError(`Cursor database not found: ${dbPath}`);
+    }
+
+    const db = new DatabaseSync(dbPath, { readOnly: true });
+    try {
+        return {
+            headers: readComposerHeaders(db),
+            planRegistry: readPlanRegistry(db),
+            ofsPlanLinks: readOfsPlanLinks(db),
+        };
+    } finally {
+        db.close();
+    }
+}
+
+function readComposerHeaders(db: DatabaseSync): ComposerHeaderRow[] {
+    const rows = db.prepare(
+        'SELECT composerId, workspaceId, createdAt, lastUpdatedAt, isArchived, isSubagent, value FROM composerHeaders',
+    ).all() as Array<Record<string, unknown>>;
+
+    const headers: ComposerHeaderRow[] = [];
+    for (const row of rows) {
+        const value = parseJsonObject(asText(row.value));
+        headers.push({
+            composerId: String(row.composerId ?? ''),
+            workspaceId: String(row.workspaceId ?? ''),
+            createdAt: asNumber(row.createdAt),
+            lastUpdatedAt: asNumber(row.lastUpdatedAt),
+            isArchived: asNumber(row.isArchived),
+            isSubagent: asNumber(row.isSubagent),
+            name: typeof value?.name === 'string' ? value.name : '',
+            isDraft: value?.isDraft === true,
+            workspaceIdentifier: parseWorkspaceIdentifier(value?.workspaceIdentifier),
+        });
+    }
+    return headers;
+}
+
+function readPlanRegistry(db: DatabaseSync): Record<string, PlanRegistryEntry> {
+    const row = db.prepare('SELECT value FROM ItemTable WHERE key = ?').get('composer.planRegistry') as
+        | { value?: unknown }
+        | undefined;
+    if (!row) {
+        return {};
+    }
+    const parsed = parseJsonObject(asText(row.value));
+    if (!parsed) {
+        return {};
+    }
+
+    const registry: Record<string, PlanRegistryEntry> = {};
+    for (const [key, raw] of Object.entries(parsed)) {
+        if (!raw || typeof raw !== 'object') {
+            continue;
+        }
+        const entry = raw as Record<string, unknown>;
+        registry[key] = {
+            id: typeof entry.id === 'string' ? entry.id : key,
+            name: typeof entry.name === 'string' ? entry.name : key,
+            uri: parseUriLike(entry.uri),
+            createdBy: typeof entry.createdBy === 'string' ? entry.createdBy : undefined,
+            editedBy: asStringArray(entry.editedBy),
+            referencedBy: asStringArray(entry.referencedBy),
+            builtBy: asBuiltBy(entry.builtBy),
+            lastUpdatedAt: typeof entry.lastUpdatedAt === 'number' ? entry.lastUpdatedAt : undefined,
+            createdAt: typeof entry.createdAt === 'number' ? entry.createdAt : undefined,
+        };
+    }
+    return registry;
+}
+
+function readOfsPlanLinks(db: DatabaseSync): OfsPlanLink[] {
+    const rows = db.prepare(
+        "SELECT key FROM cursorDiskKV WHERE key LIKE 'ofsContent:%' AND key LIKE '%.plan.md'",
+    ).all() as Array<{ key?: unknown }>;
+
+    const links: OfsPlanLink[] = [];
+    for (const row of rows) {
+        const parsed = parseOfsPlanKey(asText(row.key));
+        if (parsed) {
+            links.push(parsed);
+        }
+    }
+    return links;
+}
+
+export function parseOfsPlanKey(key: string): OfsPlanLink | undefined {
+    if (!key.startsWith('ofsContent:') || !key.toLowerCase().endsWith('.plan.md')) {
+        return undefined;
+    }
+    const rest = key.slice('ofsContent:'.length);
+    const splitAt = rest.indexOf(':');
+    if (splitAt <= 0) {
+        return undefined;
+    }
+    const composerId = rest.slice(0, splitAt);
+    const planUri = rest.slice(splitAt + 1);
+    if (!composerId || !planUri) {
+        return undefined;
+    }
+    return { composerId, planUri };
+}
+
+export function readWorkspaceManifests(storageDir: string): WorkspaceManifest[] {
+    if (!fs.existsSync(storageDir)) {
+        return [];
+    }
+
+    const manifests: WorkspaceManifest[] = [];
+    for (const entry of fs.readdirSync(storageDir, { withFileTypes: true })) {
+        if (!entry.isDirectory()) {
+            continue;
+        }
+        const manifestPath = path.join(storageDir, entry.name, 'workspace.json');
+        if (!fs.existsSync(manifestPath)) {
+            continue;
+        }
+        try {
+            const parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
+                folder?: unknown;
+                workspace?: unknown;
+            };
+            if (typeof parsed.folder === 'string' && parsed.folder) {
+                manifests.push({ id: entry.name, uri: parsed.folder, kind: 'folder' });
+            } else if (typeof parsed.workspace === 'string' && parsed.workspace) {
+                manifests.push({ id: entry.name, uri: parsed.workspace, kind: 'workspace' });
+            }
+        } catch {
+            // Skip unreadable manifests; catalog building can still use header URIs.
+        }
+    }
+    return manifests;
+}
+
+async function withBusyRetry<T>(fn: () => T): Promise<T> {
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+            return fn();
+        } catch (error) {
+            lastError = error;
+            if (!isBusyError(error) || attempt === 2) {
+                break;
+            }
+            await delay(BUSY_RETRY_MS[attempt] ?? 500);
+        }
+    }
+    const message = lastError instanceof Error ? lastError.message : String(lastError);
+    throw new CursorDbError(`Failed to read Cursor database: ${message}`);
+}
+
+function isBusyError(error: unknown): boolean {
+    const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+    return message.includes('busy') || message.includes('locked') || message.includes('sqlite_busy');
+}
+
+function delay(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function asText(value: unknown): string {
+    if (typeof value === 'string') {
+        return value;
+    }
+    if (value instanceof Uint8Array) {
+        return Buffer.from(value).toString('utf8');
+    }
+    if (value == null) {
+        return '';
+    }
+    return String(value);
+}
+
+function asNumber(value: unknown): number {
+    return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function parseJsonObject(text: string): Record<string, unknown> | undefined {
+    if (!text) {
+        return undefined;
+    }
+    try {
+        const parsed = JSON.parse(text) as unknown;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            return parsed as Record<string, unknown>;
+        }
+    } catch {
+        return undefined;
+    }
+    return undefined;
+}
+
+function parseWorkspaceIdentifier(value: unknown): WorkspaceIdentifier | undefined {
+    if (!value || typeof value !== 'object') {
+        return undefined;
+    }
+    const raw = value as Record<string, unknown>;
+    return {
+        id: typeof raw.id === 'string' ? raw.id : undefined,
+        uri: parseUriLike(raw.uri),
+        configPath: parseUriLike(raw.configPath),
+    };
+}
+
+function parseUriLike(value: unknown): UriLike | undefined {
+    if (!value || typeof value !== 'object') {
+        return undefined;
+    }
+    const raw = value as Record<string, unknown>;
+    return {
+        scheme: typeof raw.scheme === 'string' ? raw.scheme : undefined,
+        authority: typeof raw.authority === 'string' ? raw.authority : undefined,
+        path: typeof raw.path === 'string' ? raw.path : undefined,
+        fsPath: typeof raw.fsPath === 'string' ? raw.fsPath : undefined,
+        external: typeof raw.external === 'string' ? raw.external : undefined,
+    };
+}
+
+function asStringArray(value: unknown): string[] {
+    if (!Array.isArray(value)) {
+        return [];
+    }
+    return value.filter((item): item is string => typeof item === 'string' && item.length > 0);
+}
+
+function asBuiltBy(value: unknown): Record<string, string[]> {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        return {};
+    }
+    const result: Record<string, string[]> = {};
+    for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+        result[key] = asStringArray(raw);
+    }
+    return result;
+}

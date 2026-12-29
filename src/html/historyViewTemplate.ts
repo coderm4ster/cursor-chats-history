@@ -1,0 +1,445 @@
+export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--vscode-font-family);
+      font-size: var(--vscode-font-size);
+      color: var(--vscode-foreground);
+      background: transparent;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 100%;
+    }
+    .toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 8px 6px;
+      border-bottom: 1px solid var(--vscode-sideBarSectionHeader-border, transparent);
+    }
+    .view-toggle {
+      display: flex;
+      gap: 4px;
+    }
+    .view-toggle button,
+    .toolbar select,
+    .search input {
+      font: inherit;
+      color: var(--vscode-foreground);
+    }
+    .view-toggle button {
+      flex: 1;
+      border: 1px solid var(--vscode-button-border, transparent);
+      background: var(--vscode-button-secondaryBackground);
+      color: var(--vscode-button-secondaryForeground);
+      padding: 4px 8px;
+      cursor: pointer;
+      border-radius: 3px;
+    }
+    .view-toggle button.active {
+      background: var(--vscode-button-background);
+      color: var(--vscode-button-foreground);
+    }
+    .filters {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    select {
+      width: 100%;
+      background: var(--vscode-dropdown-background);
+      color: var(--vscode-dropdown-foreground);
+      border: 1px solid var(--vscode-dropdown-border, transparent);
+      padding: 3px 6px;
+    }
+    .project-list {
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      max-height: 110px;
+      overflow: auto;
+      padding: 4px;
+      border: 1px solid var(--vscode-dropdown-border, transparent);
+    }
+    .project-list.visible { display: flex; }
+    .project-list label {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      font-size: 12px;
+    }
+    .list {
+      flex: 1;
+      overflow: auto;
+      padding: 4px 0 8px;
+    }
+    .empty, .error {
+      padding: 12px;
+      color: var(--vscode-descriptionForeground);
+      line-height: 1.4;
+    }
+    .error { color: var(--vscode-errorForeground); }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+    .row:hover { background: var(--vscode-list-hoverBackground); }
+    .row.child { padding-left: 24px; }
+    .project-header {
+      background: var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border));
+    }
+    .project-header .title {
+      color: var(--vscode-descriptionForeground);
+    }
+    .project-header:hover { background: var(--vscode-list-hoverBackground); }
+    .twist {
+      width: 18px;
+      flex-shrink: 0;
+      text-align: center;
+      color: var(--vscode-icon-foreground);
+      font-size: 16px;
+      line-height: 16px;
+      user-select: none;
+    }
+    .icon {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      display: inline-flex;
+    }
+    .icon svg { width: 16px; height: 16px; display: block; }
+    .icon.chat { color: var(--vscode-charts-blue, #3794ff); }
+    .icon.plan-open { color: var(--vscode-charts-orange, #d18616); }
+    .icon.plan-done { color: var(--vscode-charts-green, #89d185); }
+    .title {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .date {
+      flex-shrink: 0;
+      color: var(--vscode-descriptionForeground);
+      font-size: 11px;
+      margin-left: 8px;
+    }
+    .search {
+      border-top: 1px solid var(--vscode-sideBarSectionHeader-border, transparent);
+      padding: 8px;
+    }
+    .search input {
+      width: 100%;
+      background: var(--vscode-input-background);
+      color: var(--vscode-input-foreground);
+      border: 1px solid var(--vscode-input-border, transparent);
+      padding: 4px 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="view-toggle">
+      <button id="viewPlans" type="button">Plans</button>
+      <button id="viewChats" type="button">Chats</button>
+    </div>
+    <div class="filters">
+      <select id="filterMode">
+        <option value="current">Current project</option>
+        <option value="workspace">Workspace projects</option>
+        <option value="all">All projects</option>
+      </select>
+      <div id="projectList" class="project-list"></div>
+      <select id="sortOrder">
+        <option value="modified-desc">Modified (newest)</option>
+        <option value="modified-asc">Modified (oldest)</option>
+        <option value="name-asc">Name (A-Z)</option>
+        <option value="name-desc">Name (Z-A)</option>
+      </select>
+    </div>
+  </div>
+  <div id="list" class="list"></div>
+  <div class="search">
+    <input id="search" type="search" placeholder="Search titles" />
+  </div>
+  <script nonce="{{NONCE}}">
+    const vscode = acquireVsCodeApi();
+    const state = {
+      view: 'plans',
+      filterMode: 'current',
+      selectedProjectIds: [],
+      sortField: 'modified',
+      sortDirection: 'desc',
+      search: '',
+      roots: [],
+      groups: [],
+      groupByProject: false,
+      workspaceProjects: [],
+      expanded: {},
+      projectExpanded: {},
+      error: '',
+    };
+
+    const listEl = document.getElementById('list');
+    const searchEl = document.getElementById('search');
+    const filterEl = document.getElementById('filterMode');
+    const sortEl = document.getElementById('sortOrder');
+    const projectListEl = document.getElementById('projectList');
+    const plansBtn = document.getElementById('viewPlans');
+    const chatsBtn = document.getElementById('viewChats');
+
+    function persistAndRender() {
+      vscode.setState({
+        view: state.view,
+        filterMode: state.filterMode,
+        selectedProjectIds: state.selectedProjectIds,
+        sortField: state.sortField,
+        sortDirection: state.sortDirection,
+        search: state.search,
+        expanded: state.expanded,
+        projectExpanded: state.projectExpanded,
+      });
+      render();
+    }
+
+    function postUi() {
+      vscode.postMessage({
+        type: 'uiChanged',
+        view: state.view,
+        filterMode: state.filterMode,
+        selectedProjectIds: state.selectedProjectIds,
+        sortField: state.sortField,
+        sortDirection: state.sortDirection,
+        search: state.search,
+      });
+    }
+
+    plansBtn.addEventListener('click', () => {
+      state.view = 'plans';
+      persistAndRender();
+      postUi();
+    });
+    chatsBtn.addEventListener('click', () => {
+      state.view = 'chats';
+      persistAndRender();
+      postUi();
+    });
+    filterEl.addEventListener('change', () => {
+      state.filterMode = filterEl.value;
+      persistAndRender();
+      postUi();
+    });
+    sortEl.addEventListener('change', () => {
+      const [field, direction] = sortEl.value.split('-');
+      state.sortField = field;
+      state.sortDirection = direction;
+      persistAndRender();
+      postUi();
+    });
+    searchEl.addEventListener('input', () => {
+      state.search = searchEl.value;
+      persistAndRender();
+      postUi();
+    });
+
+    window.addEventListener('message', event => {
+      const message = event.data;
+      if (message.type === 'hydrate') {
+        const projectExpanded = state.projectExpanded;
+        Object.assign(state, message.state || {});
+        state.roots = message.roots || [];
+        state.groups = message.groups || [];
+        state.groupByProject = !!message.groupByProject;
+        state.workspaceProjects = message.workspaceProjects || [];
+        state.error = message.error || '';
+        if (!message.state || message.state.projectExpanded === undefined) {
+          state.projectExpanded = projectExpanded || {};
+        }
+        if (!state.projectExpanded) {
+          state.projectExpanded = {};
+        }
+        searchEl.value = state.search || '';
+        render();
+      }
+    });
+
+    function render() {
+      plansBtn.classList.toggle('active', state.view === 'plans');
+      chatsBtn.classList.toggle('active', state.view === 'chats');
+      filterEl.value = state.filterMode;
+      sortEl.value = state.sortField + '-' + state.sortDirection;
+      renderProjectList();
+
+      if (state.error) {
+        listEl.innerHTML = '<div class="error"></div>';
+        listEl.firstChild.textContent = state.error;
+        return;
+      }
+      const grouped = !!state.groupByProject;
+      const empty = grouped ? !state.groups.length : !state.roots.length;
+      if (empty) {
+        listEl.innerHTML = '<div class="empty">No matching history items.</div>';
+        return;
+      }
+
+      listEl.innerHTML = '';
+      if (grouped) {
+        for (const group of state.groups) {
+          listEl.appendChild(renderGroup(group));
+        }
+        return;
+      }
+      for (const root of state.roots) {
+        listEl.appendChild(renderRoot(root));
+      }
+    }
+
+    function renderGroup(group) {
+      const wrap = document.createElement('div');
+      const expanded = state.projectExpanded[group.id] !== false;
+      const header = document.createElement('div');
+      header.className = 'row project-header';
+      header.appendChild(twist(expanded ? '▾' : '▸'));
+      header.appendChild(titleEl(group.label));
+      header.appendChild(dateEl(group.modifiedAt));
+      header.addEventListener('click', () => {
+        state.projectExpanded[group.id] = !expanded;
+        persistAndRender();
+      });
+      wrap.appendChild(header);
+      if (expanded) {
+        for (const root of group.roots) {
+          wrap.appendChild(renderRoot(root));
+        }
+      }
+      return wrap;
+    }
+
+    function renderProjectList() {
+      const show = state.filterMode === 'workspace' && state.workspaceProjects.length > 1;
+      projectListEl.classList.toggle('visible', show);
+      projectListEl.innerHTML = '';
+      if (!show) {
+        return;
+      }
+      const selected = new Set(state.selectedProjectIds.length ? state.selectedProjectIds : state.workspaceProjects.map(p => p.id));
+      for (const project of state.workspaceProjects) {
+        const label = document.createElement('label');
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.checked = selected.has(project.id);
+        box.addEventListener('change', () => {
+          const next = new Set(selected);
+          if (box.checked) next.add(project.id); else next.delete(project.id);
+          state.selectedProjectIds = Array.from(next);
+          persistAndRender();
+          postUi();
+        });
+        label.appendChild(box);
+        label.appendChild(document.createTextNode(project.label));
+        projectListEl.appendChild(label);
+      }
+    }
+
+    function renderRoot(root) {
+      const wrap = document.createElement('div');
+      const row = document.createElement('div');
+      row.className = 'row';
+      const expanded = !!state.expanded[root.kind + ':' + root.id];
+      row.appendChild(twist(root.children.length ? (expanded ? '▾' : '▸') : ''));
+      row.appendChild(iconFor(root));
+      row.appendChild(titleEl(root.title));
+      row.appendChild(dateEl(root.modifiedAt));
+      row.addEventListener('click', event => {
+        if (event.target.closest('.twist') && root.children.length) {
+          state.expanded[root.kind + ':' + root.id] = !expanded;
+          persistAndRender();
+          return;
+        }
+        vscode.postMessage({ type: 'open', kind: root.kind, id: root.id, uri: root.uri });
+      });
+      wrap.appendChild(row);
+      if (expanded) {
+        for (const child of root.children) {
+          wrap.appendChild(renderChild(child));
+        }
+      }
+      return wrap;
+    }
+
+    function renderChild(child) {
+      const row = document.createElement('div');
+      row.className = 'row child';
+      row.appendChild(twist(''));
+      row.appendChild(iconFor(child));
+      row.appendChild(titleEl(child.title));
+      row.appendChild(dateEl(child.modifiedAt));
+      row.addEventListener('click', () => {
+        vscode.postMessage({ type: 'open', kind: child.kind, id: child.id, uri: child.uri });
+      });
+      return row;
+    }
+
+    function twist(text) {
+      const el = document.createElement('span');
+      el.className = 'twist';
+      el.textContent = text;
+      return el;
+    }
+
+    function titleEl(text) {
+      const el = document.createElement('span');
+      el.className = 'title';
+      el.textContent = text;
+      return el;
+    }
+
+    function dateEl(value) {
+      const el = document.createElement('span');
+      el.className = 'date';
+      el.textContent = formatDate(value);
+      return el;
+    }
+
+    function iconFor(item) {
+      const wrap = document.createElement('span');
+      wrap.className = 'icon ' + (item.kind === 'chat' ? 'chat' : (item.completed ? 'plan-done' : 'plan-open'));
+      wrap.innerHTML = item.kind === 'chat' ? chatIcon() : (item.completed ? planDoneIcon() : planOpenIcon());
+      return wrap;
+    }
+
+    function formatDate(value) {
+      if (!value) return '';
+      const date = new Date(value);
+      const pad = n => String(n).padStart(2, '0');
+      return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+    }
+
+    function chatIcon() {
+      return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg>';
+    }
+    function planOpenIcon() {
+      return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="2" width="10" height="12" rx="1"/><path d="M5.5 6h5M5.5 8.5h5M5.5 11h3"/></svg>';
+    }
+    function planDoneIcon() {
+      return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="2" width="10" height="12" rx="1"/><path d="M5.5 8.2l1.8 1.8 3.4-3.6"/></svg>';
+    }
+
+    vscode.postMessage({ type: 'ready' });
+  </script>
+</body>
+</html>
+`;

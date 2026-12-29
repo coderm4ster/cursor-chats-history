@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { groupRootsByProject } from '../model/group';
+import { TreeRoot } from '../model/types';
+
+const root = (
+    partial: Partial<TreeRoot> & { id: string; title: string; modifiedAt: number },
+): TreeRoot => ({
+    kind: 'plan',
+    children: [],
+    ...partial,
+});
+
+describe('groupRootsByProject', () => {
+    it('splits roots by project and keeps the incoming root order inside each group', () => {
+        const roots = [
+            root({ id: 'b1', title: 'Beta later', modifiedAt: 30, projectId: 'beta', projectLabel: 'Beta' }),
+            root({ id: 'a1', title: 'Alpha', modifiedAt: 20, projectId: 'alpha', projectLabel: 'Alpha' }),
+            root({ id: 'b2', title: 'Beta earlier', modifiedAt: 10, projectId: 'beta', projectLabel: 'Beta' }),
+        ];
+
+        const groups = groupRootsByProject(roots, 'modified', 'desc');
+        assert.deepEqual(groups.map(group => group.id), ['beta', 'alpha']);
+        assert.deepEqual(groups[0]?.roots.map(item => item.id), ['b1', 'b2']);
+        assert.deepEqual(groups[1]?.roots.map(item => item.id), ['a1']);
+    });
+
+    it('uses the latest root or child date as the group date', () => {
+        const groups = groupRootsByProject([
+            root({
+                id: 'plan-a',
+                title: 'Plan A',
+                modifiedAt: 10,
+                projectId: 'alpha',
+                projectLabel: 'Alpha',
+                children: [{ kind: 'chat', id: 'chat-a', title: 'Chat A', modifiedAt: 40 }],
+            }),
+        ], 'modified', 'desc');
+
+        assert.equal(groups[0]?.modifiedAt, 40);
+    });
+
+    it('sorts groups by name and modified date in both directions', () => {
+        const roots = [
+            root({ id: '1', title: 'One', modifiedAt: 10, projectId: 'beta', projectLabel: 'Beta' }),
+            root({ id: '2', title: 'Two', modifiedAt: 30, projectId: 'alpha', projectLabel: 'Alpha' }),
+            root({ id: '3', title: 'Three', modifiedAt: 20, projectId: 'gamma', projectLabel: 'Gamma' }),
+        ];
+
+        assert.deepEqual(
+            groupRootsByProject(roots, 'name', 'asc').map(group => group.label),
+            ['Alpha', 'Beta', 'Gamma'],
+        );
+        assert.deepEqual(
+            groupRootsByProject(roots, 'name', 'desc').map(group => group.label),
+            ['Gamma', 'Beta', 'Alpha'],
+        );
+        assert.deepEqual(
+            groupRootsByProject(roots, 'modified', 'desc').map(group => group.id),
+            ['alpha', 'gamma', 'beta'],
+        );
+        assert.deepEqual(
+            groupRootsByProject(roots, 'modified', 'asc').map(group => group.id),
+            ['beta', 'gamma', 'alpha'],
+        );
+    });
+
+    it('breaks name ties by the later group date and date ties by label', () => {
+        const sameName = [
+            root({ id: '1', title: 'One', modifiedAt: 10, projectId: 'older', projectLabel: 'Same' }),
+            root({ id: '2', title: 'Two', modifiedAt: 40, projectId: 'newer', projectLabel: 'Same' }),
+        ];
+        assert.deepEqual(
+            groupRootsByProject(sameName, 'name', 'asc').map(group => group.id),
+            ['newer', 'older'],
+        );
+
+        const sameDate = [
+            root({ id: '1', title: 'One', modifiedAt: 20, projectId: 'beta', projectLabel: 'Beta' }),
+            root({ id: '2', title: 'Two', modifiedAt: 20, projectId: 'alpha', projectLabel: 'Alpha' }),
+        ];
+        assert.deepEqual(
+            groupRootsByProject(sameDate, 'modified', 'desc').map(group => group.label),
+            ['Alpha', 'Beta'],
+        );
+    });
+
+    it('puts roots without a project into the No project group', () => {
+        const groups = groupRootsByProject([
+            root({ id: 'orphan', title: 'Orphan', modifiedAt: 5 }),
+            root({ id: 'blank', title: 'Blank', modifiedAt: 8, projectId: '' }),
+        ], 'name', 'asc');
+
+        assert.equal(groups.length, 1);
+        assert.equal(groups[0]?.id, 'no-project');
+        assert.equal(groups[0]?.label, 'No project');
+        assert.deepEqual(groups[0]?.roots.map(item => item.id), ['orphan', 'blank']);
+    });
+
+    it('returns an empty list for empty input', () => {
+        assert.deepEqual(groupRootsByProject([], 'modified', 'desc'), []);
+    });
+});

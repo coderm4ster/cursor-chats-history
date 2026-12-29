@@ -1,0 +1,9 @@
+# Changelog
+
+## 1.0.0
+
+- Sidebar history of Cursor plans and chats, with Plans and Chats views and plan-to-chat or chat-to-plan trees.
+- Project filter, sorting, and search for root titles.
+- Project grouping when the All projects filter is selected or a multi-root workspace is open.
+- Plan icons show in-progress or completed state. Chat icons are blue, open plan icons are orange, and completed plan icons are green.
+- Opening a chat from history shows the conversation title on the first open.
