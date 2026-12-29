@@ -8,6 +8,7 @@ import {
     parsePlanFrontmatter,
     planIdFromFilename,
     titleFromPlanFilename,
+    titleFromPlanHeading,
 } from './frontmatter';
 import { getGlobalPlansDir } from './paths';
 
@@ -34,9 +35,6 @@ export async function collectPlanFiles(
         }
         const existing = findPlanFile(byKey, uri, entry.id);
         if (existing) {
-            if (entry.name) {
-                existing.title = entry.name;
-            }
             if (entry.lastUpdatedAt) {
                 existing.modifiedAt = entry.lastUpdatedAt;
             }
@@ -133,7 +131,7 @@ async function readPlanFromUri(uri: string, entry: PlanRegistryEntry): Promise<P
             return {
                 ...loaded,
                 id: entry.id || loaded.id,
-                title: entry.name || loaded.title,
+                title: loaded.title || entry.name,
                 modifiedAt: entry.lastUpdatedAt || loaded.modifiedAt,
             };
         }
@@ -159,7 +157,7 @@ function toPlanFileRecord(fsPath: string, uri: string, text: string, modifiedAt:
     const frontmatter = parsePlanFrontmatter(text);
     return {
         id: planIdFromFilename(filename),
-        title: frontmatter.name || titleFromPlanFilename(filename),
+        title: titleFromPlanHeading(text) || frontmatter.name || titleFromPlanFilename(filename),
         uri,
         fsPath,
         modifiedAt,

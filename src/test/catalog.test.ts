@@ -308,3 +308,39 @@ describe('project resolution', () => {
         assert.notEqual(byId['workspace-file-chat']?.projectId, byId['folder-chat']?.projectId);
     });
 });
+
+describe('plan titles', () => {
+    it('prefers the plan file title over the registry name in both trees', () => {
+        const catalog = buildCatalog({
+            headers: [
+                header({ composerId: 'chat-plan', name: 'Plan chat', lastUpdatedAt: 30 }),
+            ],
+            planRegistry: {
+                'plan-h1': {
+                    id: 'plan-h1',
+                    name: 'Plans készültségi rendezés',
+                    uri: { external: 'file:///c:/Users/me/.cursor/plans/plan-h1.plan.md' },
+                    createdBy: 'chat-plan',
+                    lastUpdatedAt: 40,
+                },
+            },
+            ofsPlanLinks: [],
+            manifests: [],
+            planFiles: [{
+                id: 'plan-h1',
+                title: 'Plans nézet készültségi rendezése',
+                uri: 'file:///c:/Users/me/.cursor/plans/plan-h1.plan.md',
+                modifiedAt: 40,
+                completed: true,
+            }],
+            globalPlansDir: 'c:/Users/me/.cursor/plans',
+            platform: 'win32',
+        });
+
+        const planRoot = buildTree(catalog, 'plans').find(root => root.id === 'plan-h1');
+        assert.equal(planRoot?.title, 'Plans nézet készültségi rendezése');
+
+        const chatRoot = buildTree(catalog, 'chats').find(root => root.id === 'chat-plan');
+        assert.equal(chatRoot?.children[0]?.title, 'Plans nézet készültségi rendezése');
+    });
+});

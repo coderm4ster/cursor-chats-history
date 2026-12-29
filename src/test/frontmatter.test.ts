@@ -4,6 +4,7 @@ import {
     isPlanCompleted,
     parsePlanFrontmatter,
     titleFromPlanFilename,
+    titleFromPlanHeading,
 } from '../cursor/frontmatter';
 
 describe('plan frontmatter', () => {
@@ -37,5 +38,48 @@ isProject: false
 
     it('builds a readable title from the filename when name is missing', () => {
         assert.equal(titleFromPlanFilename('aborted_vm_indítás_4af33b8b.plan.md'), 'aborted vm indítás');
+    });
+
+    it('reads the first body H1 as the plan title', () => {
+        const title = titleFromPlanHeading(`---
+name: Plans készültségi rendezés
+overview: ignored
+todos:
+  - id: one
+    content: First
+    status: completed
+isProject: false
+---
+
+# Plans nézet készültségi rendezése
+
+## Cél
+`);
+        assert.equal(title, 'Plans nézet készültségi rendezése');
+    });
+
+    it('ignores H1 lines inside fenced code blocks', () => {
+        const title = titleFromPlanHeading(`---
+name: Fence plan
+---
+
+\`\`\`
+# BEGIN Example
+\`\`\`
+
+# Real plan title
+`);
+        assert.equal(title, 'Real plan title');
+    });
+
+    it('returns undefined when the body has no H1', () => {
+        assert.equal(titleFromPlanHeading(`---
+name: Headingless plan
+---
+
+## Cél
+
+Do the work.
+`), undefined);
     });
 });

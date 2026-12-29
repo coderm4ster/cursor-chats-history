@@ -184,7 +184,7 @@ function toPlanRecord(
 
     return {
         id: entry?.id || file?.id || planUri,
-        title: entry?.name || file?.title || planUri,
+        title: file?.title || entry?.name || planUri,
         modifiedAt: entry?.lastUpdatedAt || file?.modifiedAt || 0,
         completed: file?.completed ?? false,
         uri: planUri,

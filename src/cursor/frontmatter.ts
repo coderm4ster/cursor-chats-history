@@ -43,6 +43,32 @@ export function isPlanCompleted(todos: Array<{ status: string }>): boolean {
     return todos.length > 0 && todos.every(todo => todo.status === 'completed');
 }
 
+export function titleFromPlanHeading(text: string): string | undefined {
+    const match = text.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n?([\s\S]*)$/);
+    const body = match ? match[1] : text;
+    let inFence = false;
+
+    for (const line of body.split(/\r?\n/)) {
+        if (/^```/.test(line.trim())) {
+            inFence = !inFence;
+            continue;
+        }
+        if (inFence) {
+            continue;
+        }
+        const heading = line.match(/^#\s+(.+?)\s*$/);
+        if (!heading) {
+            continue;
+        }
+        const title = heading[1].trim();
+        if (title) {
+            return title;
+        }
+    }
+
+    return undefined;
+}
+
 export function titleFromPlanFilename(filename: string): string {
     const base = filename.replace(/\.plan\.md$/i, '').replace(/_[0-9a-f]{8}$/i, '');
     const readable = base.replace(/[_-]+/g, ' ').trim();
