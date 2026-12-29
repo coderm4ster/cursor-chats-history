@@ -6,6 +6,7 @@
 - Plan lists show the H1 title from the plan view.
 - Plans view can sort roots by completion: Incomplete first or Completed first.
 - Plans and Chats each remember their own sort order.
+- Switching between Plans and Chats scrolls the list back to the top.
 
 ## 1.0.0
 

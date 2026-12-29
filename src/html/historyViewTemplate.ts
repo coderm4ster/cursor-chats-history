@@ -215,6 +215,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     const projectListEl = document.getElementById('projectList');
     const plansBtn = document.getElementById('viewPlans');
     const chatsBtn = document.getElementById('viewChats');
+    let lastHydratedView;
 
     new ResizeObserver(() => {
       syncTitleTooltips();
@@ -275,10 +276,14 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     }
 
     function switchView(view) {
+      const viewChanged = view !== state.view;
       rememberCurrentSort();
       state.view = view;
       applyRememberedSort();
       persistAndRender();
+      if (viewChanged) {
+        listEl.scrollTop = 0;
+      }
       postUi();
     }
 
@@ -325,6 +330,11 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         }
         searchEl.value = state.search || '';
         render();
+        const hydratedView = (message.state && message.state.view) || state.view;
+        if (lastHydratedView !== undefined && hydratedView !== lastHydratedView) {
+          listEl.scrollTop = 0;
+        }
+        lastHydratedView = hydratedView;
       }
     });
 
