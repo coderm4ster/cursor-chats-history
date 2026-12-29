@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Plan, chat, and project group names that do not fit show the full name as a tooltip on hover.
 - Plan lists show the H1 title from the plan view.
 - Plans view can sort roots by completion: Incomplete first or Completed first.
 - Plans and Chats each remember their own sort order.

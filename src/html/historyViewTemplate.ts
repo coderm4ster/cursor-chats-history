@@ -216,6 +216,10 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     const plansBtn = document.getElementById('viewPlans');
     const chatsBtn = document.getElementById('viewChats');
 
+    new ResizeObserver(() => {
+      syncTitleTooltips();
+    }).observe(listEl);
+
     function persistAndRender() {
       vscode.setState({
         view: state.view,
@@ -349,11 +353,13 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         for (const group of state.groups) {
           listEl.appendChild(renderGroup(group));
         }
+        syncTitleTooltips();
         return;
       }
       for (const root of state.roots) {
         listEl.appendChild(renderRoot(root));
       }
+      syncTitleTooltips();
     }
 
     function renderGroup(group) {
@@ -486,6 +492,17 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       el.className = 'title';
       el.textContent = text;
       return el;
+    }
+
+    function syncTitleTooltips() {
+      for (const el of listEl.querySelectorAll('.title')) {
+        const text = el.textContent || '';
+        if (text && el.scrollWidth > el.clientWidth) {
+          el.title = text;
+        } else {
+          el.removeAttribute('title');
+        }
+      }
     }
 
     function dateEl(value) {
