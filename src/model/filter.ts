@@ -63,6 +63,10 @@ export function normalizeUiState(
         chatsSortField = defaults.chatsSortField;
         chatsSortDirection = defaults.chatsSortDirection;
     }
+    if (plansSortField === 'archived') {
+        plansSortField = 'modified';
+        plansSortDirection = 'desc';
+    }
     if (chatsSortField === 'completed') {
         chatsSortField = 'modified';
         chatsSortDirection = 'desc';

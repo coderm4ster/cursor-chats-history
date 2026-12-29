@@ -1,5 +1,5 @@
 export type ViewMode = 'plans' | 'chats';
-export type SortField = 'name' | 'modified' | 'completed';
+export type SortField = 'name' | 'modified' | 'completed' | 'archived';
 export type SortDirection = 'asc' | 'desc';
 export type FilterMode = 'current' | 'workspace' | 'all';
 
@@ -43,6 +43,7 @@ export interface TreeChild {
     title: string;
     modifiedAt: number;
     completed?: boolean;
+    archived?: boolean;
     uri?: string;
 }
 
@@ -52,6 +53,7 @@ export interface TreeRoot {
     title: string;
     modifiedAt: number;
     completed?: boolean;
+    archived?: boolean;
     uri?: string;
     projectId?: string;
     projectLabel?: string;

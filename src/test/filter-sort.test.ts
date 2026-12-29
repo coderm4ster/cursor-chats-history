@@ -177,6 +177,24 @@ describe('root sorting', () => {
         assert.equal(parseSortField('completed'), 'completed');
         assert.equal(parseSortField('unknown'), 'modified');
     });
+
+    it('sorts roots by archived state and keeps later modified dates first within the same status', () => {
+        const roots = [
+            { kind: 'chat' as const, id: 'archived-old', title: 'Archived old', modifiedAt: 10, archived: true, children: [] },
+            { kind: 'chat' as const, id: 'active-new', title: 'Active new', modifiedAt: 40, archived: false, children: [] },
+            { kind: 'chat' as const, id: 'archived-new', title: 'Archived new', modifiedAt: 30, archived: true, children: [] },
+            { kind: 'chat' as const, id: 'active-old', title: 'Active old', modifiedAt: 20, archived: false, children: [] },
+        ];
+        assert.deepEqual(
+            sortRoots(roots, 'archived', 'asc').map(item => item.id),
+            ['active-new', 'active-old', 'archived-new', 'archived-old'],
+        );
+        assert.deepEqual(
+            sortRoots(roots, 'archived', 'desc').map(item => item.id),
+            ['archived-new', 'archived-old', 'active-new', 'active-old'],
+        );
+        assert.equal(parseSortField('archived'), 'archived');
+    });
 });
 
 describe('per-view remembered sorting', () => {
@@ -238,5 +256,39 @@ describe('per-view remembered sorting', () => {
         assert.equal(plans.sortDirection, 'desc');
         assert.equal(plans.chatsSortField, 'name');
         assert.equal(plans.chatsSortDirection, 'asc');
+    });
+
+    it('keeps archived sorting for chats and rejects archived sorting for plans', () => {
+        const chats = normalizeUiState({
+            view: 'chats',
+            sortField: 'archived',
+            sortDirection: 'asc',
+            plansSortField: 'archived',
+            plansSortDirection: 'desc',
+            chatsSortField: 'archived',
+            chatsSortDirection: 'asc',
+        }, 1);
+        assert.equal(chats.chatsSortField, 'archived');
+        assert.equal(chats.chatsSortDirection, 'asc');
+        assert.equal(chats.plansSortField, 'modified');
+        assert.equal(chats.plansSortDirection, 'desc');
+        assert.equal(chats.sortField, 'archived');
+        assert.equal(chats.sortDirection, 'asc');
+
+        const plans = normalizeUiState({
+            view: 'plans',
+            sortField: 'archived',
+            sortDirection: 'asc',
+            plansSortField: 'archived',
+            plansSortDirection: 'asc',
+            chatsSortField: 'archived',
+            chatsSortDirection: 'desc',
+        }, 1);
+        assert.equal(plans.plansSortField, 'modified');
+        assert.equal(plans.plansSortDirection, 'desc');
+        assert.equal(plans.chatsSortField, 'archived');
+        assert.equal(plans.chatsSortDirection, 'desc');
+        assert.equal(plans.sortField, 'modified');
+        assert.equal(plans.sortDirection, 'desc');
     });
 });

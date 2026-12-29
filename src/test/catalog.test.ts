@@ -344,3 +344,49 @@ describe('plan titles', () => {
         assert.equal(chatRoot?.children[0]?.title, 'Plans nézet készültségi rendezése');
     });
 });
+
+describe('archived chats', () => {
+    it('keeps archived chats in the catalog and copies archived onto chat roots and plan children', () => {
+        const catalog = buildCatalog({
+            headers: [
+                header({ composerId: 'chat-active', name: 'Active chat', lastUpdatedAt: 30 }),
+                header({ composerId: 'chat-archived', name: 'Archived chat', lastUpdatedAt: 20, isArchived: 1 }),
+            ],
+            planRegistry: {
+                'plan-archived': {
+                    id: 'plan-archived',
+                    name: 'Plan with archived chat',
+                    uri: { external: 'file:///c:/Users/me/.cursor/plans/plan-archived.plan.md' },
+                    createdBy: 'chat-archived',
+                    lastUpdatedAt: 40,
+                },
+            },
+            ofsPlanLinks: [],
+            manifests: [],
+            planFiles: [{
+                id: 'plan-archived',
+                title: 'Plan with archived chat',
+                uri: 'file:///c:/Users/me/.cursor/plans/plan-archived.plan.md',
+                modifiedAt: 40,
+                completed: false,
+            }],
+            globalPlansDir: 'c:/Users/me/.cursor/plans',
+            platform: 'win32',
+        });
+
+        const archivedChat = catalog.chats.find(chat => chat.id === 'chat-archived');
+        assert.equal(catalog.chats.length, 2);
+        assert.equal(archivedChat?.archived, true);
+        assert.equal(catalog.chats.find(chat => chat.id === 'chat-active')?.archived, false);
+
+        const chatRoot = buildTree(catalog, 'chats').find(root => root.id === 'chat-archived');
+        assert.equal(chatRoot?.archived, true);
+        assert.equal(buildTree(catalog, 'chats').find(root => root.id === 'chat-active')?.archived, false);
+
+        const planChild = buildTree(catalog, 'plans')
+            .find(root => root.id === 'plan-archived')
+            ?.children.find(child => child.id === 'chat-archived');
+        assert.equal(planChild?.archived, true);
+        assert.equal(buildTree(catalog, 'plans').find(root => root.id === 'plan-archived')?.archived, undefined);
+    });
+});

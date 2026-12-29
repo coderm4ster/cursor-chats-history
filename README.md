@@ -12,10 +12,12 @@ This extension only reads local Cursor data. It does not upload chats or plans, 
 - Project grouping when the All projects filter is selected or a multi-root workspace is open
 - Sort roots by name or modification date, ascending or descending
 - In the Plans view, also sort by completion: Incomplete first or Completed first
+- In the Chats view, also sort by archive state: Active first or Archived first
 - Plans and Chats each remember their own sort order
 - Search that matches root titles only
 - Plan icons that show whether a plan is still in progress or completed
-- Colored icons: blue for chats, orange for open plans, and green for completed plans
+- Colored icons: blue for chats, gray for archived chats, orange for open plans, and green for completed plans
+- Archived chat names are gray
 
 ## Installation
 

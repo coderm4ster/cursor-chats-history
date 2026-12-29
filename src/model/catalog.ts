@@ -129,6 +129,7 @@ export function buildTree(catalog: Catalog, view: ViewMode): TreeRoot[] {
         id: chat.id,
         title: chat.title,
         modifiedAt: chat.modifiedAt,
+        archived: chat.archived,
         projectId: chat.projectId,
         projectLabel: chat.projectLabel,
         children: sortChildren(
@@ -278,6 +279,7 @@ function chatToChild(chat: ChatRecord): TreeChild {
         id: chat.id,
         title: chat.title,
         modifiedAt: chat.modifiedAt,
+        archived: chat.archived,
     };
 }
 

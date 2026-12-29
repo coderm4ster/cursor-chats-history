@@ -74,7 +74,7 @@ function sortGroups(groups: ProjectGroup[], field: SortField, direction: SortDir
             }
             return b.modifiedAt - a.modifiedAt;
         }
-        if (field === 'completed') {
+        if (field === 'completed' || field === 'archived') {
             if (a.modifiedAt !== b.modifiedAt) {
                 return b.modifiedAt - a.modifiedAt;
             }

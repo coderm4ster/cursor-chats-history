@@ -21,6 +21,17 @@ export function sortRoots(roots: TreeRoot[], field: SortField, direction: SortDi
             }
             return a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
         }
+        if (field === 'archived') {
+            const aRank = archivedRank(a, direction);
+            const bRank = archivedRank(b, direction);
+            if (aRank !== bRank) {
+                return aRank - bRank;
+            }
+            if (a.modifiedAt !== b.modifiedAt) {
+                return b.modifiedAt - a.modifiedAt;
+            }
+            return a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
+        }
         const byDate = (a.modifiedAt - b.modifiedAt) * factor;
         if (byDate !== 0) {
             return byDate;
@@ -30,7 +41,7 @@ export function sortRoots(roots: TreeRoot[], field: SortField, direction: SortDi
 }
 
 export function parseSortField(value: unknown): SortField {
-    return value === 'name' || value === 'completed' ? value : 'modified';
+    return value === 'name' || value === 'completed' || value === 'archived' ? value : 'modified';
 }
 
 export function parseSortDirection(value: unknown): SortDirection {
@@ -43,4 +54,12 @@ function completedRank(root: TreeRoot, direction: SortDirection): number {
         return completed ? 1 : 0;
     }
     return completed ? 0 : 1;
+}
+
+function archivedRank(root: TreeRoot, direction: SortDirection): number {
+    const archived = root.archived === true;
+    if (direction === 'asc') {
+        return archived ? 1 : 0;
+    }
+    return archived ? 0 : 1;
 }

@@ -131,6 +131,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     }
     .icon svg { width: 16px; height: 16px; display: block; }
     .icon.chat { color: var(--vscode-charts-blue, #3794ff); }
+    .icon.chat-archived { color: var(--vscode-descriptionForeground); }
     .icon.plan-open { color: var(--vscode-charts-orange, #d18616); }
     .icon.plan-done { color: var(--vscode-charts-green, #89d185); }
     .title {
@@ -140,6 +141,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .title.archived { color: var(--vscode-descriptionForeground); }
     .date {
       flex-shrink: 0;
       color: var(--vscode-descriptionForeground);
@@ -269,6 +271,11 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       if (state.view === 'chats') {
         state.sortField = state.chatsSortField === 'completed' ? 'modified' : (state.chatsSortField || 'modified');
         state.sortDirection = state.chatsSortField === 'completed' ? 'desc' : (state.chatsSortDirection || 'desc');
+        return;
+      }
+      if (state.plansSortField === 'archived') {
+        state.sortField = 'modified';
+        state.sortDirection = 'desc';
         return;
       }
       state.sortField = state.plansSortField || 'modified';
@@ -402,6 +409,8 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     function syncSortOptions() {
       const completedAsc = sortEl.querySelector('option[value="completed-asc"]');
       const completedDesc = sortEl.querySelector('option[value="completed-desc"]');
+      const archivedAsc = sortEl.querySelector('option[value="archived-asc"]');
+      const archivedDesc = sortEl.querySelector('option[value="archived-desc"]');
       if (state.view === 'plans') {
         if (!completedAsc) {
           const asc = document.createElement('option');
@@ -415,6 +424,12 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
           desc.textContent = 'Completed first';
           sortEl.appendChild(desc);
         }
+        if (archivedAsc) {
+          archivedAsc.remove();
+        }
+        if (archivedDesc) {
+          archivedDesc.remove();
+        }
         return;
       }
       if (completedAsc) {
@@ -422,6 +437,18 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       }
       if (completedDesc) {
         completedDesc.remove();
+      }
+      if (!archivedAsc) {
+        const asc = document.createElement('option');
+        asc.value = 'archived-asc';
+        asc.textContent = 'Active first';
+        sortEl.appendChild(asc);
+      }
+      if (!archivedDesc) {
+        const desc = document.createElement('option');
+        desc.value = 'archived-desc';
+        desc.textContent = 'Archived first';
+        sortEl.appendChild(desc);
       }
     }
 
@@ -458,7 +485,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       const expanded = !!state.expanded[root.kind + ':' + root.id];
       row.appendChild(twist(root.children.length ? (expanded ? '▾' : '▸') : ''));
       row.appendChild(iconFor(root));
-      row.appendChild(titleEl(root.title));
+      row.appendChild(titleEl(root.title, root.kind === 'chat' && root.archived));
       row.appendChild(dateEl(root.modifiedAt));
       row.addEventListener('click', event => {
         if (event.target.closest('.twist') && root.children.length) {
@@ -482,7 +509,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       row.className = 'row child';
       row.appendChild(twist(''));
       row.appendChild(iconFor(child));
-      row.appendChild(titleEl(child.title));
+      row.appendChild(titleEl(child.title, child.kind === 'chat' && child.archived));
       row.appendChild(dateEl(child.modifiedAt));
       row.addEventListener('click', () => {
         vscode.postMessage({ type: 'open', kind: child.kind, id: child.id, uri: child.uri });
@@ -497,9 +524,9 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       return el;
     }
 
-    function titleEl(text) {
+    function titleEl(text, archived) {
       const el = document.createElement('span');
-      el.className = 'title';
+      el.className = archived ? 'title archived' : 'title';
       el.textContent = text;
       return el;
     }
@@ -524,7 +551,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
 
     function iconFor(item) {
       const wrap = document.createElement('span');
-      wrap.className = 'icon ' + (item.kind === 'chat' ? 'chat' : (item.completed ? 'plan-done' : 'plan-open'));
+      wrap.className = 'icon ' + (item.kind === 'chat' ? (item.archived ? 'chat-archived' : 'chat') : (item.completed ? 'plan-done' : 'plan-open'));
       wrap.innerHTML = item.kind === 'chat' ? chatIcon() : (item.completed ? planDoneIcon() : planOpenIcon());
       return wrap;
     }

@@ -139,4 +139,19 @@ describe('groupRootsByProject', () => {
         assert.deepEqual(incompleteFirst[0]?.roots.map(item => item.id), ['b1', 'b2']);
         assert.deepEqual(completedFirst[0]?.roots.map(item => item.id), ['b1', 'b2']);
     });
+
+    it('sorts groups by latest modified date when roots are ordered by archived state', () => {
+        const roots = [
+            root({ kind: 'chat', id: 'b1', title: 'Beta later', modifiedAt: 30, archived: false, projectId: 'beta', projectLabel: 'Beta' }),
+            root({ kind: 'chat', id: 'a1', title: 'Alpha', modifiedAt: 20, archived: true, projectId: 'alpha', projectLabel: 'Alpha' }),
+            root({ kind: 'chat', id: 'b2', title: 'Beta earlier', modifiedAt: 10, archived: true, projectId: 'beta', projectLabel: 'Beta' }),
+        ];
+
+        const activeFirst = groupRootsByProject(roots, 'archived', 'asc');
+        const archivedFirst = groupRootsByProject(roots, 'archived', 'desc');
+        assert.deepEqual(activeFirst.map(group => group.id), ['beta', 'alpha']);
+        assert.deepEqual(archivedFirst.map(group => group.id), ['beta', 'alpha']);
+        assert.deepEqual(activeFirst[0]?.roots.map(item => item.id), ['b1', 'b2']);
+        assert.deepEqual(archivedFirst[0]?.roots.map(item => item.id), ['b1', 'b2']);
+    });
 });

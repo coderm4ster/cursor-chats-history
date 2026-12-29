@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Archived chats stay in the list with a gray icon and gray name.
+- Chats view can sort roots by archive state: Active first or Archived first.
 - Plan, chat, and project group names that do not fit show the full name as a tooltip on hover.
 - Plan lists show the H1 title from the plan view.
 - Plans view can sort roots by completion: Incomplete first or Completed first.
