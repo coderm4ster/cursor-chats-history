@@ -62,15 +62,20 @@ export function projectLabelFromUri(uri: string): string {
     try {
         const url = new URL(looksLikeUri(uri) ? uri : pathToFileURL(uri).toString());
         const pathname = decodeURIComponent(url.pathname).replace(/\/+$/, '');
-        const base = path.posix.basename(pathname.replace(/\\/g, '/'));
-        if (url.protocol === 'vscode-remote:') {
-            const authority = decodeURIComponent(url.host);
-            return `${base || pathname} [${authority}]`;
-        }
+        const base = stripCodeWorkspaceExtension(path.posix.basename(pathname.replace(/\\/g, '/')));
         return base || pathname || uri;
     } catch {
-        return path.basename(uri) || uri;
+        const base = path.basename(uri) || uri;
+        return stripCodeWorkspaceExtension(base);
     }
+}
+
+function stripCodeWorkspaceExtension(base: string): string {
+    const suffix = '.code-workspace';
+    if (base.length > suffix.length && base.toLowerCase().endsWith(suffix)) {
+        return base.slice(0, -suffix.length) || base;
+    }
+    return base;
 }
 
 export function resolveChatProject(
@@ -122,6 +127,34 @@ export function planUriFromRegistry(uri: UriLike | undefined): string | undefine
 export function isWorkspacePlansUri(uri: string): boolean {
     const normalized = uri.replace(/\\/g, '/').toLowerCase();
     return normalized.includes('/.cursor/plans/');
+}
+
+export function isInsideGlobalPlansDir(
+    uri: string,
+    globalPlansDir: string,
+    platform: NodeJS.Platform = process.platform,
+): boolean {
+    const planKey = pathOrUriMatchKey(uri, platform);
+    const dirKey = pathOrUriMatchKey(globalPlansDir, platform);
+    if (!planKey || !dirKey) {
+        return false;
+    }
+    return planKey.startsWith(`${dirKey}/`);
+}
+
+function pathOrUriMatchKey(value: string, platform: NodeJS.Platform): string {
+    const trimmed = value.trim();
+    if (!trimmed) {
+        return '';
+    }
+    const asUri = isFileSystemPath(trimmed) || !looksLikeUri(trimmed)
+        ? pathToFileURL(trimmed).toString()
+        : trimmed;
+    return planMatchKey(asUri, platform).replace(/\/+$/, '');
+}
+
+function isFileSystemPath(value: string): boolean {
+    return /^[A-Za-z]:[\\/]/.test(value) || value.startsWith('\\\\') || (value.startsWith('/') && !value.startsWith('//'));
 }
 
 export function workspaceRootFromPlanUri(uri: string): string | undefined {

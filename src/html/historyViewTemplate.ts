@@ -105,6 +105,15 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       color: var(--vscode-descriptionForeground);
     }
     .project-header:hover { background: var(--vscode-list-hoverBackground); }
+    .remote-tag {
+      flex-shrink: 0;
+      padding: 0 5px;
+      border-radius: 8px;
+      font-size: 10px;
+      line-height: 16px;
+      color: var(--vscode-badge-foreground, var(--vscode-descriptionForeground));
+      background: var(--vscode-badge-background, transparent);
+    }
     .twist {
       width: 18px;
       flex-shrink: 0;
@@ -314,6 +323,12 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       header.className = 'row project-header';
       header.appendChild(twist(expanded ? '▾' : '▸'));
       header.appendChild(titleEl(group.label));
+      if (group.remote) {
+        const tag = document.createElement('span');
+        tag.className = 'remote-tag';
+        tag.textContent = 'remote';
+        header.appendChild(tag);
+      }
       header.appendChild(dateEl(group.modifiedAt));
       header.addEventListener('click', () => {
         state.projectExpanded[group.id] = !expanded;

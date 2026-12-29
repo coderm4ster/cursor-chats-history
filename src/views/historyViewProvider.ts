@@ -68,7 +68,7 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
         try {
             const snapshot = await readCursorSnapshot();
             const planFiles = await collectPlanFiles(snapshot.planRegistry);
-            this.catalog = buildCatalog({ ...snapshot, planFiles });
+            this.catalog = buildCatalog({ ...snapshot, planFiles, globalPlansDir: getGlobalPlansDir() });
             this.error = '';
         } catch (error) {
             this.catalog = { plans: [], chats: [], projects: [] };

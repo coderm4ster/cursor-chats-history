@@ -73,6 +73,7 @@ describe('catalog relations', () => {
             ofsPlanLinks: [{ composerId: 'chat-3', planUri: 'file:///c:/Users/me/.cursor/plans/orphan-plan.plan.md' }],
             manifests: [],
             planFiles,
+            globalPlansDir: 'c:/Users/me/.cursor/plans',
             platform: 'win32',
         });
 
@@ -134,6 +135,7 @@ describe('project resolution', () => {
             ofsPlanLinks: [],
             manifests,
             planFiles: [],
+            globalPlansDir: 'c:/Users/me/.cursor/plans',
             platform: 'win32',
         });
 
@@ -143,6 +145,166 @@ describe('project resolution', () => {
             byId['workspace-chat']?.projectId,
             'vscode-remote://ssh-remote+host/home/stb/stb.code-workspace',
         );
+        assert.equal(byId['workspace-chat']?.projectLabel, 'stb');
         assert.equal(byId['manifest-chat']?.projectId, 'file:c:/projects/manifestapp');
+    });
+
+    it('does not treat the global plans directory as a project', () => {
+        const catalog = buildCatalog({
+            headers: [
+                header({
+                    composerId: 'empty-window-chat',
+                    name: 'Empty window chat',
+                    workspaceId: '1794304375626',
+                    workspaceIdentifier: { id: '1794304375626' },
+                }),
+            ],
+            planRegistry: {
+                'global-plan': {
+                    id: 'global-plan',
+                    name: 'Global plan',
+                    uri: { external: 'file:///c:/Users/me/.cursor/plans/global-plan.plan.md' },
+                    createdBy: 'empty-window-chat',
+                    lastUpdatedAt: 20,
+                },
+            },
+            ofsPlanLinks: [],
+            manifests: [],
+            planFiles: [
+                {
+                    id: 'global-plan',
+                    title: 'Global plan',
+                    uri: 'file:///c:/Users/me/.cursor/plans/global-plan.plan.md',
+                    modifiedAt: 20,
+                    completed: false,
+                },
+                {
+                    id: 'disk-only-plan',
+                    title: 'Disk only plan',
+                    uri: 'file:///c:/Users/me/.cursor/plans/disk-only-plan.plan.md',
+                    modifiedAt: 10,
+                    completed: false,
+                },
+            ],
+            globalPlansDir: 'c:/Users/me/.cursor/plans',
+            platform: 'win32',
+        });
+
+        const byId = Object.fromEntries(catalog.plans.map(plan => [plan.id, plan]));
+        assert.equal(byId['global-plan']?.projectId, undefined);
+        assert.equal(byId['global-plan']?.projectLabel, undefined);
+        assert.equal(byId['disk-only-plan']?.projectId, undefined);
+        assert.equal(byId['disk-only-plan']?.projectLabel, undefined);
+        assert.notEqual(byId['global-plan']?.projectLabel, 'me');
+        assert.notEqual(byId['disk-only-plan']?.projectLabel, 'me');
+    });
+
+    it('takes the project from a related chat when the plan has no createdBy project', () => {
+        const catalog = buildCatalog({
+            headers: [
+                header({
+                    composerId: 'shell-chat',
+                    name: 'Shell chat',
+                    workspaceIdentifier: {
+                        uri: { external: 'file:///c:/Projects/ShellFuse' },
+                    },
+                }),
+            ],
+            planRegistry: {},
+            ofsPlanLinks: [{
+                composerId: 'shell-chat',
+                planUri: 'file:///c:/Users/me/.cursor/plans/shellfuse-plan.plan.md',
+            }],
+            manifests: [],
+            planFiles: [{
+                id: 'shellfuse-plan',
+                title: 'ShellFuse plan',
+                uri: 'file:///c:/Users/me/.cursor/plans/shellfuse-plan.plan.md',
+                modifiedAt: 15,
+                completed: false,
+            }],
+            globalPlansDir: 'c:/Users/me/.cursor/plans',
+            platform: 'win32',
+        });
+
+        const plan = catalog.plans.find(item => item.id === 'shellfuse-plan');
+        assert.equal(plan?.projectId, 'file:c:/projects/shellfuse');
+        assert.equal(plan?.projectLabel, 'ShellFuse');
+    });
+
+    it('still resolves a workspace plan path when the creating chat has no project', () => {
+        const catalog = buildCatalog({
+            headers: [
+                header({
+                    composerId: 'unknown-chat',
+                    name: 'Unknown chat',
+                    workspaceId: 'missing',
+                    workspaceIdentifier: {},
+                }),
+            ],
+            planRegistry: {
+                'workspace-plan': {
+                    id: 'workspace-plan',
+                    name: 'Workspace plan',
+                    uri: { external: 'file:///c:/Projects/Alpha/.cursor/plans/workspace-plan.plan.md' },
+                    createdBy: 'unknown-chat',
+                    lastUpdatedAt: 12,
+                },
+            },
+            ofsPlanLinks: [],
+            manifests: [],
+            planFiles: [{
+                id: 'workspace-plan',
+                title: 'Workspace plan',
+                uri: 'file:///c:/Projects/Alpha/.cursor/plans/workspace-plan.plan.md',
+                modifiedAt: 12,
+                completed: false,
+            }],
+            globalPlansDir: 'c:/Users/me/.cursor/plans',
+            platform: 'win32',
+        });
+
+        const plan = catalog.plans.find(item => item.id === 'workspace-plan');
+        assert.equal(plan?.projectId, 'file:c:/projects/alpha');
+        assert.equal(plan?.projectLabel, 'Alpha');
+    });
+
+    it('strips the code-workspace suffix from the label and keeps folder and workspace ids distinct', () => {
+        const catalog = buildCatalog({
+            headers: [
+                header({
+                    composerId: 'workspace-file-chat',
+                    name: 'Workspace file chat',
+                    workspaceIdentifier: {
+                        configPath: {
+                            external: 'file:///c:/Projects/Defold/CreativeBuildingBlocks.code-workspace',
+                        },
+                    },
+                }),
+                header({
+                    composerId: 'folder-chat',
+                    name: 'Folder chat',
+                    workspaceIdentifier: {
+                        uri: { external: 'file:///c:/Projects/Defold/CreativeBuildingBlocks' },
+                    },
+                }),
+            ],
+            planRegistry: {},
+            ofsPlanLinks: [],
+            manifests: [],
+            planFiles: [],
+            globalPlansDir: 'c:/Users/me/.cursor/plans',
+            platform: 'win32',
+        });
+
+        const byId = Object.fromEntries(catalog.chats.map(chat => [chat.id, chat]));
+        assert.equal(byId['workspace-file-chat']?.projectLabel, 'CreativeBuildingBlocks');
+        assert.equal(
+            byId['workspace-file-chat']?.projectId,
+            'file:c:/projects/defold/creativebuildingblocks.code-workspace',
+        );
+        assert.equal(byId['folder-chat']?.projectLabel, 'CreativeBuildingBlocks');
+        assert.equal(byId['folder-chat']?.projectId, 'file:c:/projects/defold/creativebuildingblocks');
+        assert.notEqual(byId['workspace-file-chat']?.projectId, byId['folder-chat']?.projectId);
     });
 });

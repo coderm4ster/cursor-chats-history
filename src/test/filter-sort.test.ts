@@ -98,6 +98,7 @@ describe('filter defaults and project scope', () => {
             ofsPlanLinks: [],
             manifests: [],
             planFiles,
+            globalPlansDir: 'c:/Users/me/.cursor/plans',
             platform: 'win32',
         });
         const context = resolveFilterContext(['file:///c:/Projects/Alpha'], undefined, 'win32');
@@ -128,6 +129,7 @@ describe('filter defaults and project scope', () => {
             ofsPlanLinks: [],
             manifests: [],
             planFiles: [planFiles[0]],
+            globalPlansDir: 'c:/Users/me/.cursor/plans',
             platform: 'win32',
         });
         const roots = buildTree(catalog, 'plans');

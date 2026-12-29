@@ -97,6 +97,30 @@ describe('groupRootsByProject', () => {
         assert.deepEqual(groups[0]?.roots.map(item => item.id), ['orphan', 'blank']);
     });
 
+    it('marks vscode-remote groups as remote and leaves local groups unmarked', () => {
+        const groups = groupRootsByProject([
+            root({
+                id: 'remote-plan',
+                title: 'Remote plan',
+                modifiedAt: 20,
+                projectId: 'vscode-remote://ssh-remote+host/home/stb/stb.code-workspace',
+                projectLabel: 'stb',
+            }),
+            root({
+                id: 'local-plan',
+                title: 'Local plan',
+                modifiedAt: 10,
+                projectId: 'file:c:/projects/app',
+                projectLabel: 'App',
+            }),
+        ], 'modified', 'desc');
+
+        assert.equal(groups[0]?.label, 'stb');
+        assert.equal(groups[0]?.remote, true);
+        assert.equal(groups[1]?.label, 'App');
+        assert.equal(groups[1]?.remote, false);
+    });
+
     it('returns an empty list for empty input', () => {
         assert.deepEqual(groupRootsByProject([], 'modified', 'desc'), []);
     });

@@ -13,6 +13,7 @@ import {
 } from './types';
 import {
     collectProjects,
+    isInsideGlobalPlansDir,
     isWorkspacePlansUri,
     planMatchKey,
     planUriFromRegistry,
@@ -27,6 +28,7 @@ export interface CatalogInput {
     ofsPlanLinks: OfsPlanLink[];
     manifests: WorkspaceManifest[];
     planFiles: PlanFileRecord[];
+    globalPlansDir: string;
     platform?: NodeJS.Platform;
 }
 
@@ -65,7 +67,7 @@ export function buildCatalog(input: CatalogInput): Catalog {
         if (!file) {
             continue;
         }
-        const plan = toPlanRecord(entry, file, uri, chatById, ofsByPlan, platform);
+        const plan = toPlanRecord(entry, file, uri, chatById, ofsByPlan, platform, input.globalPlansDir);
         plans.push(plan);
         seen.add(plan.id);
         if (file) {
@@ -78,7 +80,7 @@ export function buildCatalog(input: CatalogInput): Catalog {
             continue;
         }
         const extraChats = ofsByPlan.get(planMatchKey(file.uri, platform)) ?? [];
-        plans.push(toPlanRecord(undefined, file, file.uri, chatById, ofsByPlan, platform, extraChats));
+        plans.push(toPlanRecord(undefined, file, file.uri, chatById, ofsByPlan, platform, input.globalPlansDir, extraChats));
         seen.add(file.id);
     }
 
@@ -168,13 +170,17 @@ function toPlanRecord(
     chatById: Map<string, ChatRecord>,
     ofsByPlan: Map<string, string[]>,
     platform: NodeJS.Platform,
+    globalPlansDir: string,
     extraChats: string[] = [],
 ): PlanRecord {
     const planUri = file?.uri || uri;
     const ofs = ofsByPlan.get(planMatchKey(planUri, platform)) ?? extraChats;
     const chatIds = relatedChatIds(entry, ofs);
     const createdBy = entry?.createdBy ? chatById.get(entry.createdBy) : undefined;
-    const project = resolvePlanProject(createdBy, planUri, platform);
+    const relatedChats = chatIds
+        .map(id => chatById.get(id))
+        .filter((chat): chat is ChatRecord => Boolean(chat));
+    const project = resolvePlanProject(createdBy, relatedChats, planUri, platform, globalPlansDir);
 
     return {
         id: entry?.id || file?.id || planUri,
@@ -191,23 +197,41 @@ function toPlanRecord(
 
 function resolvePlanProject(
     createdBy: ChatRecord | undefined,
+    relatedChats: ChatRecord[],
     planUri: string,
     platform: NodeJS.Platform,
+    globalPlansDir: string,
 ): { id: string; label: string; uri: string } | undefined {
-    if (createdBy?.projectId && createdBy.projectUri) {
-        return {
-            id: createdBy.projectId,
-            label: createdBy.projectLabel || createdBy.projectId,
-            uri: createdBy.projectUri,
-        };
+    const fromCreatedBy = projectFromChat(createdBy);
+    if (fromCreatedBy) {
+        return fromCreatedBy;
     }
-    if (planUri && isWorkspacePlansUri(planUri)) {
+    for (const chat of relatedChats) {
+        const fromRelated = projectFromChat(chat);
+        if (fromRelated) {
+            return fromRelated;
+        }
+    }
+    if (planUri && isWorkspacePlansUri(planUri) && !isInsideGlobalPlansDir(planUri, globalPlansDir, platform)) {
         const root = workspaceRootFromPlanUri(planUri);
         if (root) {
             return toResolved(root, platform);
         }
     }
     return undefined;
+}
+
+function projectFromChat(
+    chat: ChatRecord | undefined,
+): { id: string; label: string; uri: string } | undefined {
+    if (!chat?.projectId || !chat.projectUri) {
+        return undefined;
+    }
+    return {
+        id: chat.projectId,
+        label: chat.projectLabel || chat.projectId,
+        uri: chat.projectUri,
+    };
 }
 
 function indexPlanFiles(files: PlanFileRecord[], platform: NodeJS.Platform): Map<string, PlanFileRecord> {

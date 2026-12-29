@@ -61,6 +61,7 @@ export interface TreeRoot {
 export interface ProjectGroup {
     id: string;
     label: string;
+    remote: boolean;
     modifiedAt: number;
     roots: TreeRoot[];
 }

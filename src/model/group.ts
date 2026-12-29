@@ -22,6 +22,7 @@ export function groupRootsByProject(
             group = {
                 id,
                 label: groupLabel(id, root),
+                remote: isRemoteProjectId(id),
                 modifiedAt: 0,
                 roots: [],
             };
@@ -39,6 +40,10 @@ export function groupRootsByProject(
     }
 
     return sortGroups([...groups.values()], field, direction);
+}
+
+function isRemoteProjectId(id: string): boolean {
+    return id.toLowerCase().startsWith('vscode-remote:');
 }
 
 function groupLabel(id: string, root: TreeRoot): string {
