@@ -1,5 +1,5 @@
 export type ViewMode = 'plans' | 'chats';
-export type SortField = 'name' | 'modified';
+export type SortField = 'name' | 'modified' | 'completed';
 export type SortDirection = 'asc' | 'desc';
 export type FilterMode = 'current' | 'workspace' | 'all';
 
@@ -72,6 +72,10 @@ export interface UiState {
     selectedProjectIds: string[];
     sortField: SortField;
     sortDirection: SortDirection;
+    plansSortField: SortField;
+    plansSortDirection: SortDirection;
+    chatsSortField: SortField;
+    chatsSortDirection: SortDirection;
     search: string;
 }
 

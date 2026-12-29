@@ -1,5 +1,6 @@
-import { Catalog, FilterMode, TreeRoot, UiState } from './types';
+import { Catalog, FilterMode, SortDirection, SortField, TreeRoot, UiState } from './types';
 import { normalizeProjectKey } from './project';
+import { parseSortDirection, parseSortField } from './sort';
 
 export interface FilterContext {
     currentProjectIds: string[];
@@ -14,7 +15,70 @@ export function defaultUiState(workspaceFolderCount: number): UiState {
         selectedProjectIds: [],
         sortField: 'modified',
         sortDirection: 'desc',
+        plansSortField: 'modified',
+        plansSortDirection: 'desc',
+        chatsSortField: 'modified',
+        chatsSortDirection: 'desc',
         search: '',
+    };
+}
+
+export function normalizeUiState(
+    value: Record<string, unknown> | Partial<UiState> | undefined,
+    workspaceFolderCount: number,
+): UiState {
+    const defaults = defaultUiState(workspaceFolderCount);
+    const source = value ?? {};
+    const view = source.view === 'chats' ? 'chats' : 'plans';
+    const selected = Array.isArray(source.selectedProjectIds)
+        ? source.selectedProjectIds.filter((item): item is string => typeof item === 'string')
+        : defaults.selectedProjectIds;
+    const legacyField = parseSortField(source.sortField);
+    const legacyDirection = parseSortDirection(source.sortDirection);
+    const hasPlansSort = source.plansSortField !== undefined || source.plansSortDirection !== undefined;
+    const hasChatsSort = source.chatsSortField !== undefined || source.chatsSortDirection !== undefined;
+
+    let plansSortField: SortField;
+    let plansSortDirection: SortDirection;
+    if (hasPlansSort) {
+        plansSortField = parseSortField(source.plansSortField ?? defaults.plansSortField);
+        plansSortDirection = parseSortDirection(source.plansSortDirection ?? defaults.plansSortDirection);
+    } else if (view === 'plans') {
+        plansSortField = legacyField;
+        plansSortDirection = legacyDirection;
+    } else {
+        plansSortField = defaults.plansSortField;
+        plansSortDirection = defaults.plansSortDirection;
+    }
+
+    let chatsSortField: SortField;
+    let chatsSortDirection: SortDirection;
+    if (hasChatsSort) {
+        chatsSortField = parseSortField(source.chatsSortField ?? defaults.chatsSortField);
+        chatsSortDirection = parseSortDirection(source.chatsSortDirection ?? defaults.chatsSortDirection);
+    } else if (view === 'chats') {
+        chatsSortField = legacyField;
+        chatsSortDirection = legacyDirection;
+    } else {
+        chatsSortField = defaults.chatsSortField;
+        chatsSortDirection = defaults.chatsSortDirection;
+    }
+    if (chatsSortField === 'completed') {
+        chatsSortField = 'modified';
+        chatsSortDirection = 'desc';
+    }
+
+    return {
+        view,
+        filterMode: parseFilterMode(source.filterMode ?? defaults.filterMode),
+        selectedProjectIds: selected,
+        sortField: view === 'chats' ? chatsSortField : plansSortField,
+        sortDirection: view === 'chats' ? chatsSortDirection : plansSortDirection,
+        plansSortField,
+        plansSortDirection,
+        chatsSortField,
+        chatsSortDirection,
+        search: typeof source.search === 'string' ? source.search : '',
     };
 }
 

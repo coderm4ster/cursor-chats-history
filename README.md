@@ -11,6 +11,8 @@ This extension only reads local Cursor data. It does not upload chats or plans, 
 - Project filter: current project, workspace projects, or all known projects
 - Project grouping when the All projects filter is selected or a multi-root workspace is open
 - Sort roots by name or modification date, ascending or descending
+- In the Plans view, also sort by completion: Incomplete first or Completed first
+- Plans and Chats each remember their own sort order
 - Search that matches root titles only
 - Plan icons that show whether a plan is still in progress or completed
 - Colored icons: blue for chats, orange for open plans, and green for completed plans
@@ -44,7 +46,7 @@ By default the list is scoped to the open project, or to every folder in a multi
 
 ## Extension Settings
 
-This extension does not contribute settings. View, filter, sort, and search state are remembered per workspace.
+This extension does not contribute settings. View, filter, search, and each view's sort order are remembered per workspace.
 
 ## Release Notes
 

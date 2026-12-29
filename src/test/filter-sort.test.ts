@@ -4,10 +4,11 @@ import { buildCatalog, buildTree } from '../model/catalog';
 import {
     defaultUiState,
     filterCatalog,
+    normalizeUiState,
     resolveFilterContext,
     searchRoots,
 } from '../model/filter';
-import { sortRoots } from '../model/sort';
+import { parseSortField, sortRoots } from '../model/sort';
 import { ComposerHeaderRow, PlanFileRecord } from '../model/types';
 
 const headers: ComposerHeaderRow[] = [
@@ -73,6 +74,10 @@ describe('filter defaults and project scope', () => {
         assert.notEqual(multi.filterMode, 'all');
         assert.equal(single.sortField, 'modified');
         assert.equal(single.sortDirection, 'desc');
+        assert.equal(single.plansSortField, 'modified');
+        assert.equal(single.plansSortDirection, 'desc');
+        assert.equal(single.chatsSortField, 'modified');
+        assert.equal(single.chatsSortDirection, 'desc');
         assert.equal(single.view, 'plans');
     });
 
@@ -152,5 +157,86 @@ describe('root sorting', () => {
         assert.deepEqual(sortRoots(roots, 'name', 'desc').map(item => item.title), ['Gamma', 'Beta', 'Alpha']);
         assert.deepEqual(sortRoots(roots, 'modified', 'desc').map(item => item.id), ['2', '3', '1']);
         assert.deepEqual(sortRoots(roots, 'modified', 'asc').map(item => item.id), ['1', '3', '2']);
+    });
+
+    it('sorts roots by completion and keeps later modified dates first within the same status', () => {
+        const roots = [
+            { kind: 'plan' as const, id: 'done-old', title: 'Done old', modifiedAt: 10, completed: true, children: [] },
+            { kind: 'plan' as const, id: 'open-new', title: 'Open new', modifiedAt: 40, completed: false, children: [] },
+            { kind: 'plan' as const, id: 'done-new', title: 'Done new', modifiedAt: 30, completed: true, children: [] },
+            { kind: 'plan' as const, id: 'open-old', title: 'Open old', modifiedAt: 20, completed: false, children: [] },
+        ];
+        assert.deepEqual(
+            sortRoots(roots, 'completed', 'asc').map(item => item.id),
+            ['open-new', 'open-old', 'done-new', 'done-old'],
+        );
+        assert.deepEqual(
+            sortRoots(roots, 'completed', 'desc').map(item => item.id),
+            ['done-new', 'done-old', 'open-new', 'open-old'],
+        );
+        assert.equal(parseSortField('completed'), 'completed');
+        assert.equal(parseSortField('unknown'), 'modified');
+    });
+});
+
+describe('per-view remembered sorting', () => {
+    it('migrates a legacy plans state onto plans sort and keeps chats on modified newest', () => {
+        const state = normalizeUiState({
+            view: 'plans',
+            sortField: 'name',
+            sortDirection: 'asc',
+        }, 1);
+        assert.equal(state.plansSortField, 'name');
+        assert.equal(state.plansSortDirection, 'asc');
+        assert.equal(state.chatsSortField, 'modified');
+        assert.equal(state.chatsSortDirection, 'desc');
+        assert.equal(state.sortField, 'name');
+        assert.equal(state.sortDirection, 'asc');
+    });
+
+    it('migrates a legacy chats state onto chats sort and keeps plans on modified newest', () => {
+        const state = normalizeUiState({
+            view: 'chats',
+            sortField: 'name',
+            sortDirection: 'desc',
+        }, 1);
+        assert.equal(state.chatsSortField, 'name');
+        assert.equal(state.chatsSortDirection, 'desc');
+        assert.equal(state.plansSortField, 'modified');
+        assert.equal(state.plansSortDirection, 'desc');
+        assert.equal(state.sortField, 'name');
+        assert.equal(state.sortDirection, 'desc');
+    });
+
+    it('rejects completed sorting for chats and restores the active sort from the current view', () => {
+        const chats = normalizeUiState({
+            view: 'chats',
+            sortField: 'completed',
+            sortDirection: 'asc',
+            plansSortField: 'completed',
+            plansSortDirection: 'asc',
+            chatsSortField: 'completed',
+            chatsSortDirection: 'asc',
+        }, 1);
+        assert.equal(chats.chatsSortField, 'modified');
+        assert.equal(chats.chatsSortDirection, 'desc');
+        assert.equal(chats.plansSortField, 'completed');
+        assert.equal(chats.plansSortDirection, 'asc');
+        assert.equal(chats.sortField, 'modified');
+        assert.equal(chats.sortDirection, 'desc');
+
+        const plans = normalizeUiState({
+            view: 'plans',
+            sortField: 'name',
+            sortDirection: 'desc',
+            plansSortField: 'completed',
+            plansSortDirection: 'desc',
+            chatsSortField: 'name',
+            chatsSortDirection: 'asc',
+        }, 1);
+        assert.equal(plans.sortField, 'completed');
+        assert.equal(plans.sortDirection, 'desc');
+        assert.equal(plans.chatsSortField, 'name');
+        assert.equal(plans.chatsSortDirection, 'asc');
     });
 });

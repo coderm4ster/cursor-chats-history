@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Plans view can sort roots by completion: Incomplete first or Completed first.
+- Plans and Chats each remember their own sort order.
+
 ## 1.0.0
 
 - Sidebar history of Cursor plans and chats, with Plans and Chats views and plan-to-chat or chat-to-plan trees.

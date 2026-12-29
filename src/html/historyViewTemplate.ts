@@ -177,6 +177,8 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         <option value="modified-asc">Modified (oldest)</option>
         <option value="name-asc">Name (A-Z)</option>
         <option value="name-desc">Name (Z-A)</option>
+        <option value="completed-asc">Incomplete first</option>
+        <option value="completed-desc">Completed first</option>
       </select>
     </div>
   </div>
@@ -192,6 +194,10 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       selectedProjectIds: [],
       sortField: 'modified',
       sortDirection: 'desc',
+      plansSortField: 'modified',
+      plansSortDirection: 'desc',
+      chatsSortField: 'modified',
+      chatsSortDirection: 'desc',
       search: '',
       roots: [],
       groups: [],
@@ -217,6 +223,10 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         selectedProjectIds: state.selectedProjectIds,
         sortField: state.sortField,
         sortDirection: state.sortDirection,
+        plansSortField: state.plansSortField,
+        plansSortDirection: state.plansSortDirection,
+        chatsSortField: state.chatsSortField,
+        chatsSortDirection: state.chatsSortDirection,
         search: state.search,
         expanded: state.expanded,
         projectExpanded: state.projectExpanded,
@@ -232,19 +242,47 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         selectedProjectIds: state.selectedProjectIds,
         sortField: state.sortField,
         sortDirection: state.sortDirection,
+        plansSortField: state.plansSortField,
+        plansSortDirection: state.plansSortDirection,
+        chatsSortField: state.chatsSortField,
+        chatsSortDirection: state.chatsSortDirection,
         search: state.search,
       });
     }
 
-    plansBtn.addEventListener('click', () => {
-      state.view = 'plans';
+    function rememberCurrentSort() {
+      if (state.view === 'chats') {
+        state.chatsSortField = state.sortField;
+        state.chatsSortDirection = state.sortDirection;
+        return;
+      }
+      state.plansSortField = state.sortField;
+      state.plansSortDirection = state.sortDirection;
+    }
+
+    function applyRememberedSort() {
+      if (state.view === 'chats') {
+        state.sortField = state.chatsSortField === 'completed' ? 'modified' : (state.chatsSortField || 'modified');
+        state.sortDirection = state.chatsSortField === 'completed' ? 'desc' : (state.chatsSortDirection || 'desc');
+        return;
+      }
+      state.sortField = state.plansSortField || 'modified';
+      state.sortDirection = state.plansSortDirection || 'desc';
+    }
+
+    function switchView(view) {
+      rememberCurrentSort();
+      state.view = view;
+      applyRememberedSort();
       persistAndRender();
       postUi();
+    }
+
+    plansBtn.addEventListener('click', () => {
+      switchView('plans');
     });
     chatsBtn.addEventListener('click', () => {
-      state.view = 'chats';
-      persistAndRender();
-      postUi();
+      switchView('chats');
     });
     filterEl.addEventListener('change', () => {
       state.filterMode = filterEl.value;
@@ -255,6 +293,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       const [field, direction] = sortEl.value.split('-');
       state.sortField = field;
       state.sortDirection = direction;
+      rememberCurrentSort();
       persistAndRender();
       postUi();
     });
@@ -289,6 +328,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       plansBtn.classList.toggle('active', state.view === 'plans');
       chatsBtn.classList.toggle('active', state.view === 'chats');
       filterEl.value = state.filterMode;
+      syncSortOptions();
       sortEl.value = state.sortField + '-' + state.sortDirection;
       renderProjectList();
 
@@ -341,6 +381,32 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         }
       }
       return wrap;
+    }
+
+    function syncSortOptions() {
+      const completedAsc = sortEl.querySelector('option[value="completed-asc"]');
+      const completedDesc = sortEl.querySelector('option[value="completed-desc"]');
+      if (state.view === 'plans') {
+        if (!completedAsc) {
+          const asc = document.createElement('option');
+          asc.value = 'completed-asc';
+          asc.textContent = 'Incomplete first';
+          sortEl.appendChild(asc);
+        }
+        if (!completedDesc) {
+          const desc = document.createElement('option');
+          desc.value = 'completed-desc';
+          desc.textContent = 'Completed first';
+          sortEl.appendChild(desc);
+        }
+        return;
+      }
+      if (completedAsc) {
+        completedAsc.remove();
+      }
+      if (completedDesc) {
+        completedDesc.remove();
+      }
     }
 
     function renderProjectList() {

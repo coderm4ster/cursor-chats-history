@@ -124,4 +124,19 @@ describe('groupRootsByProject', () => {
     it('returns an empty list for empty input', () => {
         assert.deepEqual(groupRootsByProject([], 'modified', 'desc'), []);
     });
+
+    it('sorts groups by latest modified date when roots are ordered by completion', () => {
+        const roots = [
+            root({ id: 'b1', title: 'Beta later', modifiedAt: 30, completed: false, projectId: 'beta', projectLabel: 'Beta' }),
+            root({ id: 'a1', title: 'Alpha', modifiedAt: 20, completed: true, projectId: 'alpha', projectLabel: 'Alpha' }),
+            root({ id: 'b2', title: 'Beta earlier', modifiedAt: 10, completed: true, projectId: 'beta', projectLabel: 'Beta' }),
+        ];
+
+        const incompleteFirst = groupRootsByProject(roots, 'completed', 'asc');
+        const completedFirst = groupRootsByProject(roots, 'completed', 'desc');
+        assert.deepEqual(incompleteFirst.map(group => group.id), ['beta', 'alpha']);
+        assert.deepEqual(completedFirst.map(group => group.id), ['beta', 'alpha']);
+        assert.deepEqual(incompleteFirst[0]?.roots.map(item => item.id), ['b1', 'b2']);
+        assert.deepEqual(completedFirst[0]?.roots.map(item => item.id), ['b1', 'b2']);
+    });
 });

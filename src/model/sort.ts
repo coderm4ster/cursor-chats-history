@@ -10,6 +10,17 @@ export function sortRoots(roots: TreeRoot[], field: SortField, direction: SortDi
             }
             return (b.modifiedAt - a.modifiedAt);
         }
+        if (field === 'completed') {
+            const aRank = completedRank(a, direction);
+            const bRank = completedRank(b, direction);
+            if (aRank !== bRank) {
+                return aRank - bRank;
+            }
+            if (a.modifiedAt !== b.modifiedAt) {
+                return b.modifiedAt - a.modifiedAt;
+            }
+            return a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
+        }
         const byDate = (a.modifiedAt - b.modifiedAt) * factor;
         if (byDate !== 0) {
             return byDate;
@@ -19,9 +30,17 @@ export function sortRoots(roots: TreeRoot[], field: SortField, direction: SortDi
 }
 
 export function parseSortField(value: unknown): SortField {
-    return value === 'name' ? 'name' : 'modified';
+    return value === 'name' || value === 'completed' ? value : 'modified';
 }
 
 export function parseSortDirection(value: unknown): SortDirection {
     return value === 'asc' ? 'asc' : 'desc';
+}
+
+function completedRank(root: TreeRoot, direction: SortDirection): number {
+    const completed = root.completed === true;
+    if (direction === 'asc') {
+        return completed ? 1 : 0;
+    }
+    return completed ? 0 : 1;
 }

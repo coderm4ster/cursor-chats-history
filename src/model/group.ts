@@ -74,6 +74,12 @@ function sortGroups(groups: ProjectGroup[], field: SortField, direction: SortDir
             }
             return b.modifiedAt - a.modifiedAt;
         }
+        if (field === 'completed') {
+            if (a.modifiedAt !== b.modifiedAt) {
+                return b.modifiedAt - a.modifiedAt;
+            }
+            return a.label.localeCompare(b.label, undefined, { sensitivity: 'base' });
+        }
         const byDate = (a.modifiedAt - b.modifiedAt) * factor;
         if (byDate !== 0) {
             return byDate;

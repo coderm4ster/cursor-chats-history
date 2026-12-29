@@ -7,15 +7,14 @@ import { collectPlanFiles } from '../cursor/plans';
 import { getGlobalDbPath, getGlobalPlansDir, getGlobalStorageDir } from '../cursor/paths';
 import { buildCatalog, buildTree } from '../model/catalog';
 import {
-    defaultUiState,
     filterCatalog,
-    parseFilterMode,
+    normalizeUiState,
     resolveFilterContext,
     searchRoots,
 } from '../model/filter';
 import { groupRootsByProject } from '../model/group';
 import { normalizeProjectKey, projectLabelFromUri } from '../model/project';
-import { parseSortDirection, parseSortField, sortRoots } from '../model/sort';
+import { sortRoots } from '../model/sort';
 import { Catalog, ProjectRef, UiState } from '../model/types';
 
 const STATE_KEY = 'cursorChatsHistory.ui';
@@ -169,23 +168,11 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
 
     private readState(): UiState {
         const stored = this.context.workspaceState.get<Partial<UiState>>(STATE_KEY);
-        const defaults = defaultUiState(vscode.workspace.workspaceFolders?.length ?? 0);
-        return this.normalizeUi({ ...defaults, ...stored });
+        return this.normalizeUi(stored);
     }
 
-    private normalizeUi(value: Record<string, unknown> | Partial<UiState>): UiState {
-        const defaults = defaultUiState(vscode.workspace.workspaceFolders?.length ?? 0);
-        const selected = Array.isArray(value.selectedProjectIds)
-            ? value.selectedProjectIds.filter((item): item is string => typeof item === 'string')
-            : defaults.selectedProjectIds;
-        return {
-            view: value.view === 'chats' ? 'chats' : 'plans',
-            filterMode: parseFilterMode(value.filterMode ?? defaults.filterMode),
-            selectedProjectIds: selected,
-            sortField: parseSortField(value.sortField),
-            sortDirection: parseSortDirection(value.sortDirection),
-            search: typeof value.search === 'string' ? value.search : '',
-        };
+    private normalizeUi(value: Record<string, unknown> | Partial<UiState> | undefined): UiState {
+        return normalizeUiState(value, vscode.workspace.workspaceFolders?.length ?? 0);
     }
 
     private startWatching(): void {
