@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- History header shows Plans or Chats on the left, with icon buttons on the right for view switch, project filter, and sort.
 - Archived chats stay in the list with a gray icon and gray name.
 - Chats view can sort roots by archive state: Active first or Archived first.
 - Plan, chat, and project group names that do not fit show the full name as a tooltip on hover.

@@ -23,36 +23,61 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       display: flex;
       flex-direction: column;
       gap: 6px;
-      padding: 8px 8px 6px;
+      padding: 6px 8px;
       border-bottom: 1px solid var(--vscode-sideBarSectionHeader-border, transparent);
     }
-    .view-toggle {
+    .toolbar-row {
       display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 4px;
+      min-width: 0;
+      flex-wrap: nowrap;
     }
-    .view-toggle button,
-    .toolbar select,
+    #viewTitle {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 600;
+      text-align: left;
+    }
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex: 0 0 auto;
+      margin-left: auto;
+    }
+    .toolbar-actions button,
     .search input {
       font: inherit;
       color: var(--vscode-foreground);
     }
-    .view-toggle button {
-      flex: 1;
-      border: 1px solid var(--vscode-button-border, transparent);
-      background: var(--vscode-button-secondaryBackground);
-      color: var(--vscode-button-secondaryForeground);
-      padding: 4px 8px;
-      cursor: pointer;
+    .toolbar-actions button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      padding: 2px;
+      border: none;
       border-radius: 3px;
+      background: transparent;
+      color: var(--vscode-icon-foreground);
+      cursor: pointer;
     }
-    .view-toggle button.active {
-      background: var(--vscode-button-background);
-      color: var(--vscode-button-foreground);
+    .toolbar-actions button:hover {
+      background: var(--vscode-toolbar-hoverBackground);
     }
-    .filters {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
+    .toolbar-actions button svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+    }
+    .icon-select {
+      position: relative;
+      display: inline-flex;
     }
     select {
       width: 100%;
@@ -60,6 +85,22 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       color: var(--vscode-dropdown-foreground);
       border: 1px solid var(--vscode-dropdown-border, transparent);
       padding: 3px 6px;
+    }
+    .icon-select button {
+      position: relative;
+      z-index: 1;
+    }
+    .icon-select select {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 22px;
+      height: 22px;
+      opacity: 0;
+      padding: 0;
+      border: 0;
+      cursor: pointer;
+      z-index: 2;
     }
     .project-list {
       display: none;
@@ -163,26 +204,36 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
 </head>
 <body>
   <div class="toolbar">
-    <div class="view-toggle">
-      <button id="viewPlans" type="button">Plans</button>
-      <button id="viewChats" type="button">Chats</button>
+    <div class="toolbar-row">
+      <div id="viewTitle">Plans</div>
+      <div class="toolbar-actions">
+        <button id="viewToggle" type="button" title="Switch to Chats" aria-label="Switch to Chats"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg></button>
+        <span class="icon-select">
+          <button id="filterButton" type="button" title="Current project" aria-label="Current project">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2 4.5h4.2L7.5 6H14v7H2z"/></svg>
+          </button>
+          <select id="filterMode" title="Project filter" aria-label="Project filter">
+            <option value="current">Current project</option>
+            <option value="workspace">Workspace projects</option>
+            <option value="all">All projects</option>
+          </select>
+        </span>
+        <span class="icon-select">
+          <button id="sortButton" type="button" title="Modified (newest)" aria-label="Modified (newest)">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4 3v10M2.5 11.5 4 13l1.5-1.5M8 4.5h6M8 8h4.5M8 11.5h3"/></svg>
+          </button>
+          <select id="sortOrder" title="Sort" aria-label="Sort">
+            <option value="modified-desc">Modified (newest)</option>
+            <option value="modified-asc">Modified (oldest)</option>
+            <option value="name-asc">Name (A-Z)</option>
+            <option value="name-desc">Name (Z-A)</option>
+            <option value="completed-asc">Incomplete first</option>
+            <option value="completed-desc">Completed first</option>
+          </select>
+        </span>
+      </div>
     </div>
-    <div class="filters">
-      <select id="filterMode">
-        <option value="current">Current project</option>
-        <option value="workspace">Workspace projects</option>
-        <option value="all">All projects</option>
-      </select>
-      <div id="projectList" class="project-list"></div>
-      <select id="sortOrder">
-        <option value="modified-desc">Modified (newest)</option>
-        <option value="modified-asc">Modified (oldest)</option>
-        <option value="name-asc">Name (A-Z)</option>
-        <option value="name-desc">Name (Z-A)</option>
-        <option value="completed-asc">Incomplete first</option>
-        <option value="completed-desc">Completed first</option>
-      </select>
-    </div>
+    <div id="projectList" class="project-list"></div>
   </div>
   <div id="list" class="list"></div>
   <div class="search">
@@ -215,8 +266,10 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     const filterEl = document.getElementById('filterMode');
     const sortEl = document.getElementById('sortOrder');
     const projectListEl = document.getElementById('projectList');
-    const plansBtn = document.getElementById('viewPlans');
-    const chatsBtn = document.getElementById('viewChats');
+    const viewTitleEl = document.getElementById('viewTitle');
+    const viewToggleBtn = document.getElementById('viewToggle');
+    const filterButton = document.getElementById('filterButton');
+    const sortButton = document.getElementById('sortButton');
     let lastHydratedView;
 
     new ResizeObserver(() => {
@@ -294,11 +347,14 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       postUi();
     }
 
-    plansBtn.addEventListener('click', () => {
-      switchView('plans');
+    viewToggleBtn.addEventListener('click', () => {
+      switchView(state.view === 'plans' ? 'chats' : 'plans');
     });
-    chatsBtn.addEventListener('click', () => {
-      switchView('chats');
+    filterButton.addEventListener('click', () => {
+      openSelect(filterEl);
+    });
+    sortButton.addEventListener('click', () => {
+      openSelect(sortEl);
     });
     filterEl.addEventListener('change', () => {
       state.filterMode = filterEl.value;
@@ -345,12 +401,45 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       }
     });
 
+    function openSelect(selectEl) {
+      if (typeof selectEl.showPicker === 'function') {
+        try {
+          selectEl.showPicker();
+          return;
+        } catch (error) {
+          selectEl.focus();
+          return;
+        }
+      }
+      selectEl.focus();
+    }
+
+    function selectedOptionLabel(selectEl) {
+      const option = selectEl.options[selectEl.selectedIndex];
+      return option ? option.textContent : '';
+    }
+
+    function setButtonHint(button, text) {
+      button.title = text;
+      button.setAttribute('aria-label', text);
+    }
+
+    function renderHeader() {
+      const plansView = state.view === 'plans';
+      viewTitleEl.textContent = plansView ? 'Plans' : 'Chats';
+      viewToggleBtn.innerHTML = plansView ? chatIcon() : planOpenIcon();
+      setButtonHint(viewToggleBtn, plansView ? 'Switch to Chats' : 'Switch to Plans');
+      setButtonHint(filterButton, selectedOptionLabel(filterEl));
+      setButtonHint(sortButton, selectedOptionLabel(sortEl));
+      filterEl.title = selectedOptionLabel(filterEl);
+      sortEl.title = selectedOptionLabel(sortEl);
+    }
+
     function render() {
-      plansBtn.classList.toggle('active', state.view === 'plans');
-      chatsBtn.classList.toggle('active', state.view === 'chats');
       filterEl.value = state.filterMode;
       syncSortOptions();
       sortEl.value = state.sortField + '-' + state.sortDirection;
+      renderHeader();
       renderProjectList();
 
       if (state.error) {

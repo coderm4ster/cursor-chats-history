@@ -34,9 +34,9 @@ cursor --install-extension cursor-chats-history-1.0.0.vsix
 ## Usage
 
 1. Click the **Cursor Chats History** icon in the Activity Bar.
-2. Use **Plans** or **Chats** to switch the tree.
-3. Filter by the current project, selected workspace folders, or all projects.
-4. Sort the root items and type in the search box at the bottom of the panel.
+2. The header title shows **Plans** or **Chats**. Use the toggle icon to switch to the other view.
+3. Open the project filter and sort lists from their header icons.
+4. Type in the search box at the bottom of the panel.
 5. Click a plan to open the `.plan.md` file. Click a chat to reopen the conversation.
 
 By default the list is scoped to the open project, or to every folder in a multi-root workspace. The global **All projects** filter is never the default.
