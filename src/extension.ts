@@ -4,7 +4,7 @@ import { HistoryViewProvider } from './views/historyViewProvider';
 export function activate(context: vscode.ExtensionContext): void {
     const provider = new HistoryViewProvider(context);
     context.subscriptions.push(
-        vscode.window.registerWebviewViewProvider('cursorChatsHistoryView', provider, {
+        vscode.window.registerWebviewViewProvider('plansAndChatsView', provider, {
             webviewOptions: { retainContextWhenHidden: true },
         }),
     );

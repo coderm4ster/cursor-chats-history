@@ -16,7 +16,7 @@
     {
       "label": "Package VSIX",
       "type": "shell",
-      "command": "npx @vscode/vsce package --out cursor-chats-history-1.0.0.vsix",
+      "command": "npx @vscode/vsce package --out plans-and-chats-1.0.0.vsix",
       "presentation": {
         "reveal": "always",
         "focus": true

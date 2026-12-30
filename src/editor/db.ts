@@ -3,7 +3,7 @@ import * as path from 'path';
 import { DatabaseSync } from 'node:sqlite';
 import {
     ComposerHeaderRow,
-    CursorSnapshot,
+    EditorSnapshot,
     OfsPlanLink,
     PlanRegistryEntry,
     UriLike,
@@ -14,22 +14,22 @@ import { getGlobalDbPath, getWorkspaceStorageDir } from './paths';
 
 const BUSY_RETRY_MS = [150, 300, 500];
 
-export class CursorDbError extends Error {
+export class EditorDbError extends Error {
     constructor(message: string) {
         super(message);
-        this.name = 'CursorDbError';
+        this.name = 'EditorDbError';
     }
 }
 
-export async function readCursorSnapshot(dbPath: string = getGlobalDbPath()): Promise<CursorSnapshot> {
+export async function readEditorSnapshot(dbPath: string = getGlobalDbPath()): Promise<EditorSnapshot> {
     const headersAndRegistry = await withBusyRetry(() => readDatabase(dbPath));
     const manifests = readWorkspaceManifests(getWorkspaceStorageDir());
     return { ...headersAndRegistry, manifests };
 }
 
-function readDatabase(dbPath: string): Omit<CursorSnapshot, 'manifests'> {
+function readDatabase(dbPath: string): Omit<EditorSnapshot, 'manifests'> {
     if (!fs.existsSync(dbPath)) {
-        throw new CursorDbError(`Cursor database not found: ${dbPath}`);
+        throw new EditorDbError(`Grok Build database not found: ${dbPath}`);
     }
 
     const db = new DatabaseSync(dbPath, { readOnly: true });
@@ -177,7 +177,7 @@ async function withBusyRetry<T>(fn: () => T): Promise<T> {
         }
     }
     const message = lastError instanceof Error ? lastError.message : String(lastError);
-    throw new CursorDbError(`Failed to read Cursor database: ${message}`);
+    throw new EditorDbError(`Failed to read Grok Build database: ${message}`);
 }
 
 function isBusyError(error: unknown): boolean {

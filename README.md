@@ -1,8 +1,8 @@
-# Cursor Chats History
+# Plans and Chats
 
-Browse past Cursor plans and chats from the primary sidebar. Switch between a plan-to-chat tree and a chat-to-plan tree, filter by project, sort the roots, and search titles in real time.
+Browse past Grok Build plans and chats from the primary sidebar. Switch between a plan-to-chat tree and a chat-to-plan tree, filter by project, sort the roots, and search titles in real time.
 
-This extension only reads local Cursor data. It does not upload chats or plans, and it never writes to Cursor databases.
+This extension only reads local Grok Build data. It does not upload chats or plans, and it never writes to Grok Build databases.
 
 ## Features
 
@@ -21,19 +21,19 @@ This extension only reads local Cursor data. It does not upload chats or plans, 
 
 ## Installation
 
-### Cursor
+### Grok Build
 
-Cursor uses the Open VSX registry. Open the Extensions view (`Ctrl+Shift+X`), search for **Cursor Chats History**, and install it.
+Grok Build uses the Open VSX registry. Open the Extensions view (`Ctrl+Shift+X`), search for **Plans and Chats**, and install it.
 
 ### From a VSIX
 
 ```bash
-cursor --install-extension cursor-chats-history-1.0.0.vsix
+grok-build --install-extension plans-and-chats-1.0.0.vsix
 ```
 
 ## Usage
 
-1. Click the **Cursor Chats History** icon in the Activity Bar.
+1. Click the **Plans and Chats** icon in the Activity Bar.
 2. The header title shows **Plans** or **Chats**. Use the toggle icon to switch to the other view.
 3. Open the project filter and sort lists from their header icons.
 4. Type in the search box at the bottom of the panel.
@@ -43,8 +43,8 @@ By default the list is scoped to the open project, or to every folder in a multi
 
 ## Requirements
 
-- Cursor / VS Code `^1.105.0`
-- Local Cursor history stored in the editor user-data directory
+- Grok Build / VS Code `^1.105.0`
+- Local Grok Build history stored in the editor user-data directory
 
 ## Extension Settings
 

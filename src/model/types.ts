@@ -139,7 +139,7 @@ export interface PlanFileRecord {
     completed: boolean;
 }
 
-export interface CursorSnapshot {
+export interface EditorSnapshot {
     headers: ComposerHeaderRow[];
     planRegistry: Record<string, PlanRegistryEntry>;
     ofsPlanLinks: OfsPlanLink[];

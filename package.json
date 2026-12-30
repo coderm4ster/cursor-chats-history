@@ -1,7 +1,7 @@
 {
-  "name": "cursor-chats-history",
-  "displayName": "Cursor Chats History",
-  "description": "Browse Cursor plans and chats in the primary sidebar, grouped as plan-to-chat or chat-to-plan trees.",
+  "name": "plans-and-chats",
+  "displayName": "Plans and Chats",
+  "description": "Browse Grok Build plans and chats in the primary sidebar, grouped as plan-to-chat or chat-to-plan trees.",
   "version": "1.0.0",
   "publisher": "coderm4ster",
   "engines": {
@@ -14,33 +14,33 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/coderm4ster/cursor-chats-history.git"
+    "url": "https://github.com/coderm4ster/plans-and-chats.git"
   },
   "bugs": {
-    "url": "https://github.com/coderm4ster/cursor-chats-history/issues"
+    "url": "https://github.com/coderm4ster/plans-and-chats/issues"
   },
-  "homepage": "https://github.com/coderm4ster/cursor-chats-history#readme",
+  "homepage": "https://github.com/coderm4ster/plans-and-chats#readme",
   "extensionKind": [
     "ui"
   ],
   "activationEvents": [
-    "onView:cursorChatsHistoryView"
+    "onView:plansAndChatsView"
   ],
   "main": "./out/extension.js",
   "contributes": {
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "cursor-chats-history",
-          "title": "Cursor Chats History",
+          "id": "plans-and-chats",
+          "title": "Plans and Chats",
           "icon": "media/history.svg"
         }
       ]
     },
     "views": {
-      "cursor-chats-history": [
+      "plans-and-chats": [
         {
-          "id": "cursorChatsHistoryView",
+          "id": "plansAndChatsView",
           "name": "History",
           "type": "webview"
         }

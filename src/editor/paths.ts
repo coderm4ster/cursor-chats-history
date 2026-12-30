@@ -1,7 +1,7 @@
 import * as os from 'os';
 import * as path from 'path';
 
-export function getCursorUserDataDir(
+export function getEditorUserDataDir(
     env: NodeJS.ProcessEnv = process.env,
     platform: NodeJS.Platform = process.platform,
     home: string = os.homedir(),
@@ -20,7 +20,7 @@ export function getGlobalDbPath(
     platform: NodeJS.Platform = process.platform,
     home: string = os.homedir(),
 ): string {
-    return path.join(getCursorUserDataDir(env, platform, home), 'User', 'globalStorage', 'state.vscdb');
+    return path.join(getEditorUserDataDir(env, platform, home), 'User', 'globalStorage', 'state.vscdb');
 }
 
 export function getGlobalStorageDir(
@@ -28,7 +28,7 @@ export function getGlobalStorageDir(
     platform: NodeJS.Platform = process.platform,
     home: string = os.homedir(),
 ): string {
-    return path.join(getCursorUserDataDir(env, platform, home), 'User', 'globalStorage');
+    return path.join(getEditorUserDataDir(env, platform, home), 'User', 'globalStorage');
 }
 
 export function getWorkspaceStorageDir(
@@ -36,7 +36,7 @@ export function getWorkspaceStorageDir(
     platform: NodeJS.Platform = process.platform,
     home: string = os.homedir(),
 ): string {
-    return path.join(getCursorUserDataDir(env, platform, home), 'User', 'workspaceStorage');
+    return path.join(getEditorUserDataDir(env, platform, home), 'User', 'workspaceStorage');
 }
 
 export function getGlobalPlansDir(home: string = os.homedir()): string {

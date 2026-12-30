@@ -5,7 +5,7 @@ import {
     parsePlanFrontmatter,
     titleFromPlanFilename,
     titleFromPlanHeading,
-} from '../cursor/frontmatter';
+} from '../editor/frontmatter';
 
 describe('plan frontmatter', () => {
     it('reads name and todo statuses', () => {

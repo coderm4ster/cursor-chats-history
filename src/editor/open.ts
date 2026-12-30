@@ -1,6 +1,6 @@
 export type CommandExecutor = (command: string, ...args: unknown[]) => Thenable<unknown>;
 
-export async function openCursorChat(
+export async function openEditorChat(
     composerId: string,
     executeCommand: CommandExecutor = defaultExecuteCommand,
 ): Promise<void> {

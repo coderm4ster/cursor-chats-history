@@ -1,10 +1,10 @@
 import * as fs from 'fs';
 import * as vscode from 'vscode';
 import { HISTORY_VIEW_TEMPLATE } from '../html/historyViewTemplate';
-import { readCursorSnapshot } from '../cursor/db';
-import { openCursorChat } from '../cursor/open';
-import { collectPlanFiles } from '../cursor/plans';
-import { getGlobalDbPath, getGlobalPlansDir, getGlobalStorageDir } from '../cursor/paths';
+import { readEditorSnapshot } from '../editor/db';
+import { openEditorChat } from '../editor/open';
+import { collectPlanFiles } from '../editor/plans';
+import { getGlobalDbPath, getGlobalPlansDir, getGlobalStorageDir } from '../editor/paths';
 import { buildCatalog, buildTree } from '../model/catalog';
 import {
     filterCatalog,
@@ -17,7 +17,7 @@ import { normalizeProjectKey, projectLabelFromUri } from '../model/project';
 import { sortRoots } from '../model/sort';
 import { Catalog, ProjectRef, UiState } from '../model/types';
 
-const STATE_KEY = 'cursorChatsHistory.ui';
+const STATE_KEY = 'plansAndChats.ui';
 
 export class HistoryViewProvider implements vscode.WebviewViewProvider {
     private view: vscode.WebviewView | undefined;
@@ -65,7 +65,7 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
 
     async refresh(): Promise<void> {
         try {
-            const snapshot = await readCursorSnapshot();
+            const snapshot = await readEditorSnapshot();
             const planFiles = await collectPlanFiles(snapshot.planRegistry);
             this.catalog = buildCatalog({ ...snapshot, planFiles, globalPlansDir: getGlobalPlansDir() });
             this.error = '';
@@ -139,7 +139,7 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
         }
         if (kind === 'chat' && typeof message.id === 'string') {
             try {
-                await openCursorChat(message.id, (command, ...args) =>
+                await openEditorChat(message.id, (command, ...args) =>
                     vscode.commands.executeCommand(command, ...args),
                 );
             } catch (error) {

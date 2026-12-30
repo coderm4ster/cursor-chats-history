@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import * as path from 'path';
 import { describe, it } from 'node:test';
-import { parseOfsPlanKey } from '../cursor/db';
-import { getCursorUserDataDir, getGlobalPlansDir } from '../cursor/paths';
+import { parseOfsPlanKey } from '../editor/db';
+import { getEditorUserDataDir, getGlobalPlansDir } from '../editor/paths';
 
 describe('sqlite helpers', () => {
     it('parses ofsContent plan keys', () => {
@@ -18,7 +18,7 @@ describe('sqlite helpers', () => {
 
     it('resolves Cursor user data paths', () => {
         assert.equal(
-            getCursorUserDataDir({ APPDATA: 'C:\\Users\\me\\AppData\\Roaming' }, 'win32', 'C:\\Users\\me'),
+            getEditorUserDataDir({ APPDATA: 'C:\\Users\\me\\AppData\\Roaming' }, 'win32', 'C:\\Users\\me'),
             path.join('C:\\Users\\me\\AppData\\Roaming', 'Cursor'),
         );
         assert.equal(getGlobalPlansDir('/home/me'), path.join('/home/me', '.cursor', 'plans'));
