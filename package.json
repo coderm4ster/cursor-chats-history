@@ -41,7 +41,7 @@
       "plans-and-chats": [
         {
           "id": "plansAndChatsView",
-          "name": "History",
+          "name": "Plans and Chats",
           "type": "webview"
         }
       ]
