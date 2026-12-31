@@ -39,7 +39,7 @@ grok-build --install-extension plans-and-chats-1.0.0.vsix
 2. The header title shows **Plans** or **Chats**. Use the toggle icon to switch to the other view.
 3. Open the project filter and sort lists from their header icons.
 4. Type in the search box at the bottom of the panel.
-5. Click a plan to open the `.plan.md` file. Click a chat to reopen the conversation.
+5. Click a plan to open the `.plan.md` file in a new tab. Click a chat to reopen the conversation in a new tab. If that plan or chat is already open, the existing tab is focused.
 
 By default the list is scoped to the open project or workspace. The filter label is the project or workspace name. The global **All projects** filter is never the default. A single open project appears as its own group. In a multi-root workspace, the workspace group contains its own items and the member projects as indented groups.
 
@@ -53,6 +53,10 @@ By default the list is scoped to the open project or workspace. The filter label
 This extension does not contribute settings. View, filter, search, and each view's sort order are remembered per workspace.
 
 ## Release Notes
+
+### 1.0.1
+
+Plans and Chats follows the open project or workspace, groups multi-root workspaces, and keeps archived chats in the list. Plans and Chats remember separate sort orders, including completion and archive state. Opening a chat or plan uses a new tab, or focuses the existing tab if that item is already open.
 
 ### 1.0.0
 

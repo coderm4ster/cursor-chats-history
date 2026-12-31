@@ -2,7 +2,7 @@
   "name": "plans-and-chats",
   "displayName": "Plans and Chats",
   "description": "Browse Grok Build plans and chats in the primary sidebar, grouped as plan-to-chat or chat-to-plan trees.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "coderm4ster",
   "engines": {
     "vscode": "^1.105.0"

@@ -3,7 +3,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { HISTORY_VIEW_TEMPLATE } from '../html/historyViewTemplate';
 import { readEditorSnapshot } from '../editor/db';
-import { openEditorChat } from '../editor/open';
+import { openEditorChat, openEditorPlan } from '../editor/open';
 import { collectPlanFiles } from '../editor/plans';
 import { getGlobalDbPath, getGlobalPlansDir, getGlobalStorageDir } from '../editor/paths';
 import { readWorkspaceFolders } from '../editor/workspaces';
@@ -166,7 +166,7 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
                 return;
             }
             try {
-                await vscode.commands.executeCommand('vscode.open', vscode.Uri.parse(uri));
+                await openEditorPlan(uri);
             } catch (error) {
                 const text = error instanceof Error ? error.message : String(error);
                 void vscode.window.showErrorMessage(`Could not open plan: ${text}`);

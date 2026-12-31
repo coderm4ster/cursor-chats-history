@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.0.1
 
+- Clicking a chat or plan opens it in a new tab. If that chat or plan is already open, the existing tab is focused, including when it is pinned.
+- Opening another chat uses a new tab instead of replacing the current chat tab. Opening a plan no longer shows an error after the plan tab appears.
 - The project filter follows the open project or workspace. The dropdown shows that name and All projects.
 - The current view shows the open project or workspace as a group. In a multi-root workspace the member projects are indented under the workspace group.
 - All projects shows a multi-root workspace as its own group, with member projects indented underneath.
