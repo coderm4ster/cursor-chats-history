@@ -162,5 +162,6 @@ function toPlanFileRecord(fsPath: string, uri: string, text: string, modifiedAt:
         fsPath,
         modifiedAt,
         completed: isPlanCompleted(frontmatter.todos),
+        content: text,
     };
 }

@@ -19,6 +19,9 @@ export function defaultUiState(_workspaceFolderCount = 0): UiState {
         chatsSortField: 'modified',
         chatsSortDirection: 'desc',
         search: '',
+        searchContent: false,
+        matchCase: false,
+        matchWholeWord: false,
     };
 }
 
@@ -78,7 +81,29 @@ export function normalizeUiState(
         chatsSortField,
         chatsSortDirection,
         search: typeof source.search === 'string' ? source.search : '',
+        searchContent: source.searchContent === true,
+        matchCase: source.matchCase === true,
+        matchWholeWord: source.matchWholeWord === true,
     };
+}
+
+export interface SearchOptions {
+    matchCase?: boolean;
+    matchWholeWord?: boolean;
+}
+
+export function textMatches(haystack: string, query: string, options: SearchOptions = {}): boolean {
+    const needle = query.trim();
+    if (!needle) {
+        return true;
+    }
+    const source = options.matchCase ? haystack : haystack.toLowerCase();
+    const target = options.matchCase ? needle : needle.toLowerCase();
+    if (!options.matchWholeWord) {
+        return source.includes(target);
+    }
+    const escaped = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(^|[^\\p{L}\\p{N}_])${escaped}(?=$|[^\\p{L}\\p{N}_])`, 'u').test(source);
 }
 
 export function resolveFilterContext(
@@ -128,12 +153,29 @@ export function filterCatalog(catalog: Catalog, state: UiState, context: FilterC
     };
 }
 
-export function searchRoots(roots: TreeRoot[], query: string): TreeRoot[] {
-    const needle = query.trim().toLowerCase();
-    if (!needle) {
+export function contentKey(kind: TreeRoot['kind'], id: string): string {
+    return `${kind}:${id}`;
+}
+
+export function searchRoots(
+    roots: TreeRoot[],
+    query: string,
+    contentById?: ReadonlyMap<string, string>,
+    options: SearchOptions = {},
+): TreeRoot[] {
+    if (!query.trim()) {
         return roots;
     }
-    return roots.filter(root => root.title.toLowerCase().includes(needle));
+    return roots.filter(root => {
+        if (textMatches(root.title, query, options)) {
+            return true;
+        }
+        if (!contentById) {
+            return false;
+        }
+        const content = contentById.get(contentKey(root.kind, root.id));
+        return typeof content === 'string' && textMatches(content, query, options);
+    });
 }
 
 export function parseFilterMode(value: unknown): FilterMode {

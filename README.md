@@ -1,6 +1,6 @@
 # Plans and Chats
 
-Browse past Grok Build plans and chats from the primary sidebar. Switch between a plan-to-chat tree and a chat-to-plan tree, filter by project, sort the roots, and search titles in real time.
+Browse past Grok Build plans and chats from the primary sidebar. Switch between a plan-to-chat tree and a chat-to-plan tree, filter by project, sort the roots, and filter titles in real time.
 
 This extension only reads local Grok Build data. It does not upload chats or plans, and it never writes to Grok Build databases.
 
@@ -16,10 +16,13 @@ This extension only reads local Grok Build data. It does not upload chats or pla
 - In the Plans view, also sort by completion: Incomplete first or Completed first
 - In the Chats view, also sort by archive state: Active first or Archived first
 - Plans and Chats each remember their own sort order
-- Search that matches root titles only
+- Filter by title that matches root titles only
+- Optional content search that also matches plan text and chat message text, while still matching root titles
+- Content search shows title matches immediately, then adds content matches as they are found, with a progress indicator inside the search box
+- Match Case and Match Whole Word options for title and content search
 - Plan icons that show whether a plan is still in progress or completed
 - Colored icons: blue for chats, gray for archived chats, orange for open plans, and green for completed plans
-- Archived chat names are gray
+- Archived chat names are gray and struck through
 
 ## Installation
 
@@ -37,8 +40,8 @@ grok-build --install-extension plans-and-chats-1.0.0.vsix
 
 1. Click the **Plans and Chats** icon in the Activity Bar.
 2. The header title shows **Plans** or **Chats**. Use the toggle icon to switch to the other view.
-3. Open the project filter and sort lists from their header icons.
-4. Type in the search box at the bottom of the panel.
+3. Open the project filter and sort lists from their header icons. These open the editor context menu. Right-clicking elsewhere in the panel does not open a menu.
+4. Type in the **Filter by title** box at the bottom of the panel. Turn on the content icon to also search plan text and chat message text. Title matches appear immediately; content matches are added while the search is running.
 5. Click a plan to open the `.plan.md` file in a new tab. Click a chat to reopen the conversation in a new tab. If that plan or chat is already open, the existing tab is focused.
 
 By default the list is scoped to the open project or workspace. The filter label is the project or workspace name. The global **All projects** filter is never the default. A single open project appears as its own group. In a multi-root workspace, the workspace group contains its own items and the member projects as indented groups.
@@ -50,7 +53,7 @@ By default the list is scoped to the open project or workspace. The filter label
 
 ## Extension Settings
 
-This extension does not contribute settings. View, filter, search, and each view's sort order are remembered per workspace.
+This extension does not contribute settings. View, filter, search, content search, match case, match whole word, and each view's sort order are remembered per workspace.
 
 ## Release Notes
 

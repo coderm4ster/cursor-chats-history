@@ -2,17 +2,19 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { HISTORY_VIEW_TEMPLATE } from '../html/historyViewTemplate';
-import { readEditorSnapshot } from '../editor/db';
+import { readChatSearchTexts, readEditorSnapshot } from '../editor/db';
 import { openEditorChat, openEditorPlan } from '../editor/open';
 import { collectPlanFiles } from '../editor/plans';
 import { getGlobalDbPath, getGlobalPlansDir, getGlobalStorageDir } from '../editor/paths';
 import { readWorkspaceFolders } from '../editor/workspaces';
 import { buildCatalog, buildTree } from '../model/catalog';
 import {
+    contentKey,
     filterCatalog,
     normalizeUiState,
     resolveFilterContext,
     searchRoots,
+    textMatches,
 } from '../model/filter';
 import { groupRootsForAllProjects, groupRootsForOpenWorkspace } from '../model/group';
 import {
@@ -27,7 +29,11 @@ import {
     Catalog,
     EditorSnapshot,
     GroupMode,
+    FilterMode,
     ProjectRef,
+    SortDirection,
+    SortField,
+    TreeRoot,
     UiState,
     WorkspaceMembership,
 } from '../model/types';
@@ -43,9 +49,13 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
     private refreshTimer: NodeJS.Timeout | undefined;
     private watchers: vscode.Disposable[] = [];
     private fsWatchers: fs.FSWatcher[] = [];
+    private contentSearchGeneration = 0;
+    private chatContentCache = new Map<string, { modifiedAt: number; text: string }>();
+    private saveQueue: Promise<void> = Promise.resolve();
 
     constructor(private readonly context: vscode.ExtensionContext) {
         this.ui = this.readState();
+        this.syncMenuContext();
         this.context.subscriptions.push(
             vscode.workspace.onDidChangeWorkspaceFolders(() => {
                 if (!this.view?.visible) {
@@ -90,6 +100,7 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
     }
 
     async refresh(): Promise<void> {
+        this.contentSearchGeneration += 1;
         try {
             const snapshot = await readEditorSnapshot();
             const planFiles = await collectPlanFiles(snapshot.planRegistry);
@@ -106,7 +117,41 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
             this.memberships = [];
             this.error = error instanceof Error ? error.message : String(error);
         }
-        this.postHydrate();
+        this.beginHydrate();
+    }
+
+    async setFilterMode(filterMode: FilterMode): Promise<void> {
+        await this.applyUi({ ...this.ui, filterMode });
+    }
+
+    async setSort(sortField: SortField, sortDirection: SortDirection): Promise<void> {
+        const next = { ...this.ui, sortField, sortDirection };
+        if (this.ui.view === 'chats') {
+            next.chatsSortField = sortField;
+            next.chatsSortDirection = sortDirection;
+        } else {
+            next.plansSortField = sortField;
+            next.plansSortDirection = sortDirection;
+        }
+        await this.applyUi(next);
+    }
+
+    private syncMenuContext(): void {
+        void vscode.commands.executeCommand('setContext', 'plansAndChatsFilter', this.ui.filterMode);
+        void vscode.commands.executeCommand('setContext', 'plansAndChatsSort', `${this.ui.sortField}-${this.ui.sortDirection}`);
+        void vscode.commands.executeCommand('setContext', 'plansAndChatsSortView', this.ui.view);
+    }
+
+    private async applyUi(next: UiState): Promise<void> {
+        this.contentSearchGeneration += 1;
+        this.ui = this.normalizeUi(next);
+        this.syncMenuContext();
+        const snapshot = this.ui;
+        this.saveQueue = this.saveQueue
+            .then(() => this.context.workspaceState.update(STATE_KEY, snapshot))
+            .then(() => undefined, () => undefined);
+        this.beginHydrate();
+        void this.saveQueue;
     }
 
     private async onMessage(message: Record<string, unknown>): Promise<void> {
@@ -114,27 +159,110 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
             case 'ready':
                 await this.refresh();
                 break;
-            case 'uiChanged':
+            case 'uiChanged': {
+                this.contentSearchGeneration += 1;
+                const generation = this.contentSearchGeneration;
                 this.ui = this.normalizeUi(message);
-                await this.context.workspaceState.update(STATE_KEY, this.ui);
-                this.postHydrate();
+                this.syncMenuContext();
+                const snapshot = this.ui;
+                this.saveQueue = this.saveQueue
+                    .then(() => this.context.workspaceState.update(STATE_KEY, snapshot))
+                    .then(() => undefined, () => undefined);
+                if (generation !== this.contentSearchGeneration) {
+                    return;
+                }
+                this.beginHydrate();
+                void this.saveQueue;
                 break;
+            }
             case 'open':
                 await this.openItem(message);
                 break;
         }
     }
 
-    private postHydrate(): void {
+    private beginHydrate(): void {
+        const generation = ++this.contentSearchGeneration;
+        void this.publishHydrate(generation);
+    }
+
+    private async publishHydrate(generation: number): Promise<void> {
+        if (!this.view || generation !== this.contentSearchGeneration) {
+            return;
+        }
+
+        const sorted = this.sortedRoots();
+        const query = this.ui.search.trim();
+        const options = { matchCase: this.ui.matchCase, matchWholeWord: this.ui.matchWholeWord };
+        if (this.error || !this.ui.searchContent || !query) {
+            this.sendHydrate(searchRoots(sorted, this.ui.search, undefined, options), false);
+            return;
+        }
+
+        const matched = new Map<string, TreeRoot>();
+        for (const root of searchRoots(sorted, this.ui.search, undefined, options)) {
+            matched.set(contentKey(root.kind, root.id), root);
+        }
+        this.sendHydrate(this.matchedRoots(sorted, matched), true);
+
+        for (const root of sorted) {
+            if (generation !== this.contentSearchGeneration) {
+                return;
+            }
+            const key = contentKey(root.kind, root.id);
+            if (matched.has(key)) {
+                continue;
+            }
+            const content = await this.contentForRoot(root);
+            if (generation !== this.contentSearchGeneration) {
+                return;
+            }
+            if (textMatches(content, query, options)) {
+                matched.set(key, root);
+                this.sendHydrate(this.matchedRoots(sorted, matched), true);
+            }
+        }
+
+        if (generation !== this.contentSearchGeneration) {
+            return;
+        }
+        this.sendHydrate(this.matchedRoots(sorted, matched), false);
+    }
+
+    private sortedRoots(): TreeRoot[] {
+        const context = this.currentFilterContext();
+        const filtered = filterCatalog(this.catalog, this.ui, context);
+        return sortRoots(buildTree(filtered, this.ui.view), this.ui.sortField, this.ui.sortDirection);
+    }
+
+    private matchedRoots(sorted: TreeRoot[], matched: Map<string, TreeRoot>): TreeRoot[] {
+        return sorted.filter(root => matched.has(contentKey(root.kind, root.id)));
+    }
+
+    private async contentForRoot(root: TreeRoot): Promise<string> {
+        if (root.kind === 'plan') {
+            return this.catalog.plans.find(plan => plan.id === root.id)?.content || '';
+        }
+        const chat = this.catalog.chats.find(item => item.id === root.id);
+        const modifiedAt = chat?.modifiedAt ?? root.modifiedAt;
+        const cached = this.chatContentCache.get(root.id);
+        if (cached && cached.modifiedAt === modifiedAt) {
+            return cached.text;
+        }
+        try {
+            const texts = await readChatSearchTexts(root.id);
+            const text = texts.get(root.id) || '';
+            this.chatContentCache.set(root.id, { modifiedAt, text });
+            return text;
+        } catch {
+            return '';
+        }
+    }
+
+    private sendHydrate(roots: TreeRoot[], contentSearchPending: boolean): void {
         if (!this.view) {
             return;
         }
-        const context = this.currentFilterContext();
-        const filtered = filterCatalog(this.catalog, this.ui, context);
-        const roots = searchRoots(
-            sortRoots(buildTree(filtered, this.ui.view), this.ui.sortField, this.ui.sortDirection),
-            this.ui.search,
-        );
         const groupMode = this.currentGroupMode();
         const groups = groupMode === 'all'
             ? groupRootsForAllProjects(roots, this.ui.sortField, this.ui.sortDirection, this.memberships)
@@ -154,6 +282,7 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
             groupMode,
             scopeLabel: this.scopeLabel(),
             error: this.error,
+            contentSearchPending,
         });
     }
 

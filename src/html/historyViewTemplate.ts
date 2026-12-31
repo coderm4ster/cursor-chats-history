@@ -18,6 +18,12 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       display: flex;
       flex-direction: column;
       min-height: 100%;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .search input {
+      user-select: text;
+      -webkit-user-select: text;
     }
     .toolbar {
       display: flex;
@@ -35,12 +41,19 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       flex-wrap: nowrap;
     }
     #viewTitle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      overflow: hidden;
+      font-weight: 600;
+      text-align: left;
+    }
+    #viewTitleText {
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      font-weight: 600;
-      text-align: left;
     }
     .toolbar-actions {
       display: flex;
@@ -50,11 +63,14 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       margin-left: auto;
     }
     .toolbar-actions button,
-    .search input {
+    .search input,
+    .search button {
       font: inherit;
       color: var(--vscode-foreground);
     }
-    .toolbar-actions button {
+    .toolbar-actions button,
+    .search button,
+    .search-clear {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -67,40 +83,44 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       color: var(--vscode-icon-foreground);
       cursor: pointer;
     }
-    .toolbar-actions button:hover {
+    .toolbar-actions button:hover,
+    .search button:hover,
+    .search-clear:hover {
       background: var(--vscode-toolbar-hoverBackground);
     }
-    .toolbar-actions button svg {
+    .toolbar-actions button svg,
+    .search button svg,
+    .search-clear svg {
       width: 16px;
       height: 16px;
       display: block;
+    }
+    .search button[aria-pressed="true"] {
+      color: var(--vscode-charts-green, #89d185);
+      background: transparent;
+    }
+    .search button[aria-pressed="true"]:hover {
+      background: var(--vscode-toolbar-hoverBackground);
     }
     .icon-select {
       position: relative;
       display: inline-flex;
     }
-    select {
-      width: 100%;
-      background: var(--vscode-dropdown-background);
-      color: var(--vscode-dropdown-foreground);
-      border: 1px solid var(--vscode-dropdown-border, transparent);
-      padding: 3px 6px;
+    .spinner {
+      width: 12px;
+      height: 12px;
+      flex: 0 0 auto;
+      border: 1.5px solid var(--vscode-icon-foreground);
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
     }
-    .icon-select button {
-      position: relative;
-      z-index: 1;
+    .spinner[hidden] { display: none; }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
     }
-    .icon-select select {
-      position: absolute;
-      left: 0;
-      top: 0;
-      width: 22px;
-      height: 22px;
-      opacity: 0;
-      padding: 0;
-      border: 0;
-      cursor: pointer;
-      z-index: 2;
+    @media (prefers-reduced-motion: reduce) {
+      .spinner { animation: none; }
     }
     .list {
       flex: 1;
@@ -177,7 +197,10 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .title.archived { color: var(--vscode-descriptionForeground); }
+    .title.archived {
+      color: var(--vscode-descriptionForeground);
+      text-decoration: line-through;
+    }
     .date {
       flex-shrink: 0;
       color: var(--vscode-descriptionForeground);
@@ -185,8 +208,22 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       margin-left: 8px;
     }
     .search {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       border-top: 1px solid var(--vscode-sideBarSectionHeader-border, transparent);
       padding: 8px;
+    }
+    .search-field {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+    }
+    .search-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex: 0 0 auto;
     }
     .search input {
       width: 100%;
@@ -195,42 +232,77 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       border: 1px solid var(--vscode-input-border, transparent);
       padding: 4px 6px;
     }
+    .search-field.has-spinner input { padding-right: 22px; }
+    .search-field.has-clear input { padding-right: 24px; }
+    .search-field.has-spinner.has-clear input { padding-right: 42px; }
+    .search-clear {
+      position: absolute;
+      right: 2px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 20px;
+      height: 20px;
+    }
+    .search-clear[hidden] { display: none; }
+    .search-spinner-slot {
+      position: absolute;
+      right: 4px;
+      top: 50%;
+      width: 12px;
+      height: 12px;
+      margin-top: -6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .search-field.has-clear .search-spinner-slot { right: 24px; }
+    .search-spinner-slot[hidden] { display: none; }
   </style>
 </head>
-<body>
+<body data-vscode-context='{"preventDefaultContextMenuItems":true}'>
   <div class="toolbar">
     <div class="toolbar-row">
-      <div id="viewTitle">Plans</div>
+      <div id="viewTitle">
+        <span id="loadSpinner" class="spinner" aria-hidden="true"></span>
+        <span id="viewTitleText">Loading…</span>
+      </div>
       <div class="toolbar-actions">
         <button id="viewToggle" type="button" title="Switch to Chats" aria-label="Switch to Chats"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg></button>
         <span class="icon-select">
-          <button id="filterButton" type="button" title="Current project" aria-label="Current project">
+          <button id="filterButton" type="button" title="Current project" aria-label="Current project" data-vscode-context='{"webviewSection":"plansAndChatsFilter","plansAndChatsFilter":"current","preventDefaultContextMenuItems":true}'>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2 4.5h4.2L7.5 6H14v7H2z"/></svg>
           </button>
-          <select id="filterMode" title="Project filter" aria-label="Project filter">
-            <option value="current">Current project</option>
-            <option value="all">All projects</option>
-          </select>
         </span>
         <span class="icon-select">
-          <button id="sortButton" type="button" title="Modified (newest)" aria-label="Modified (newest)">
+          <button id="sortButton" type="button" title="Modified (newest)" aria-label="Modified (newest)" data-vscode-context='{"webviewSection":"plansAndChatsSort","plansAndChatsSortView":"plans","plansAndChatsSort":"modified-desc","preventDefaultContextMenuItems":true}'>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4 3v10M2.5 11.5 4 13l1.5-1.5M8 4.5h6M8 8h4.5M8 11.5h3"/></svg>
           </button>
-          <select id="sortOrder" title="Sort" aria-label="Sort">
-            <option value="modified-desc">Modified (newest)</option>
-            <option value="modified-asc">Modified (oldest)</option>
-            <option value="name-asc">Name (A-Z)</option>
-            <option value="name-desc">Name (Z-A)</option>
-            <option value="completed-asc">Incomplete first</option>
-            <option value="completed-desc">Completed first</option>
-          </select>
         </span>
       </div>
     </div>
   </div>
   <div id="list" class="list"></div>
   <div class="search">
-    <input id="search" type="search" placeholder="Search titles" />
+    <div class="search-field">
+      <input id="search" type="text" placeholder="Filter by title" />
+      <span id="searchSpinnerSlot" class="search-spinner-slot" hidden>
+        <span id="searchSpinner" class="spinner" aria-hidden="true"></span>
+      </span>
+      <button id="clearSearch" class="search-clear" type="button" title="Clear search" aria-label="Clear search" hidden>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      </button>
+    </div>
+    <div class="search-actions">
+      <button id="contentToggle" type="button" title="Search titles and content" aria-label="Search titles and content" aria-pressed="false">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3.5" y="2" width="9" height="12" rx="1"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3.5"/></svg>
+      </button>
+      <button id="matchCaseToggle" type="button" title="Match Case" aria-label="Match Case" aria-pressed="false">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2.5 12.5 5.2 4h1.4l2.7 8.5M3.4 9.6h4.2"/><path d="M10.2 12.5V8.2c0-1.3.8-2.1 2-2.1s2 .8 2 2.1v4.3M10.2 10.2h4"/></svg>
+      </button>
+      <button id="matchWordToggle" type="button" title="Match Whole Word" aria-label="Match Whole Word" aria-pressed="false">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2.2 11.2V6.4c0-1 .6-1.6 1.5-1.6s1.5.6 1.5 1.6v4.8M2.2 8.8h3"/><path d="M7.4 4.6v6.6h1.1c1.5 0 2.4-.9 2.4-2.3V6.9c0-1.4-.9-2.3-2.4-2.3H7.4z"/><path d="M2 13.2h12"/></svg>
+      </button>
+    </div>
   </div>
   <script nonce="{{NONCE}}">
     const vscode = acquireVsCodeApi();
@@ -244,6 +316,9 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       chatsSortField: 'modified',
       chatsSortDirection: 'desc',
       search: '',
+      searchContent: false,
+      matchCase: false,
+      matchWholeWord: false,
       roots: [],
       groups: [],
       groupMode: 'flat',
@@ -251,17 +326,27 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       expanded: {},
       projectExpanded: {},
       error: '',
+      contentSearchPending: false,
     };
 
     const listEl = document.getElementById('list');
     const searchEl = document.getElementById('search');
-    const filterEl = document.getElementById('filterMode');
-    const sortEl = document.getElementById('sortOrder');
+    const clearSearchBtn = document.getElementById('clearSearch');
+    const contentToggleBtn = document.getElementById('contentToggle');
+    const matchCaseBtn = document.getElementById('matchCaseToggle');
+    const matchWordBtn = document.getElementById('matchWordToggle');
+    const searchFieldEl = document.querySelector('.search-field');
+    const searchSpinnerSlotEl = document.getElementById('searchSpinnerSlot');
+    let searchTimer;
+    let searchTouched = false;
     const viewTitleEl = document.getElementById('viewTitle');
+    const viewTitleTextEl = document.getElementById('viewTitleText');
+    const loadSpinnerEl = document.getElementById('loadSpinner');
     const viewToggleBtn = document.getElementById('viewToggle');
     const filterButton = document.getElementById('filterButton');
     const sortButton = document.getElementById('sortButton');
     let lastHydratedView;
+    let hydrated = false;
 
     new ResizeObserver(() => {
       syncTitleTooltips();
@@ -278,6 +363,9 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         chatsSortField: state.chatsSortField,
         chatsSortDirection: state.chatsSortDirection,
         search: state.search,
+        searchContent: state.searchContent,
+        matchCase: state.matchCase,
+        matchWholeWord: state.matchWholeWord,
         expanded: state.expanded,
         projectExpanded: state.projectExpanded,
       });
@@ -296,6 +384,9 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         chatsSortField: state.chatsSortField,
         chatsSortDirection: state.chatsSortDirection,
         search: state.search,
+        searchContent: state.searchContent,
+        matchCase: state.matchCase,
+        matchWholeWord: state.matchWholeWord,
       });
     }
 
@@ -336,30 +427,53 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       postUi();
     }
 
+    function applySearch(value, immediate) {
+      searchTouched = true;
+      state.search = value;
+      if (searchEl.value !== value) {
+        searchEl.value = value;
+      }
+      persistAndRender();
+      clearTimeout(searchTimer);
+      if (immediate) {
+        postUi();
+        return;
+      }
+      searchTimer = setTimeout(() => {
+        postUi();
+      }, 150);
+    }
+
     viewToggleBtn.addEventListener('click', () => {
       switchView(state.view === 'plans' ? 'chats' : 'plans');
     });
-    filterButton.addEventListener('click', () => {
-      openSelect(filterEl);
+    filterButton.addEventListener('click', event => {
+      syncFilterMenuContext();
+      openNativeMenu(filterButton, event);
     });
-    sortButton.addEventListener('click', () => {
-      openSelect(sortEl);
-    });
-    filterEl.addEventListener('change', () => {
-      state.filterMode = filterEl.value;
-      persistAndRender();
-      postUi();
-    });
-    sortEl.addEventListener('change', () => {
-      const [field, direction] = sortEl.value.split('-');
-      state.sortField = field;
-      state.sortDirection = direction;
-      rememberCurrentSort();
-      persistAndRender();
-      postUi();
+    sortButton.addEventListener('click', event => {
+      syncSortMenuContext();
+      openNativeMenu(sortButton, event);
     });
     searchEl.addEventListener('input', () => {
-      state.search = searchEl.value;
+      applySearch(searchEl.value, false);
+    });
+    clearSearchBtn.addEventListener('click', () => {
+      applySearch('', true);
+      searchEl.focus();
+    });
+    contentToggleBtn.addEventListener('click', () => {
+      state.searchContent = !state.searchContent;
+      persistAndRender();
+      postUi();
+    });
+    matchCaseBtn.addEventListener('click', () => {
+      state.matchCase = !state.matchCase;
+      persistAndRender();
+      postUi();
+    });
+    matchWordBtn.addEventListener('click', () => {
+      state.matchWholeWord = !state.matchWholeWord;
       persistAndRender();
       postUi();
     });
@@ -367,6 +481,10 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     window.addEventListener('message', event => {
       const message = event.data;
       if (message.type === 'hydrate') {
+        const incomingSearch = message.state && typeof message.state.search === 'string' ? message.state.search : '';
+        if (searchTouched && incomingSearch !== searchEl.value) {
+          return;
+        }
         const projectExpanded = state.projectExpanded;
         Object.assign(state, message.state || {});
         state.roots = message.roots || [];
@@ -374,13 +492,20 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         state.groupMode = message.groupMode || 'flat';
         state.scopeLabel = message.scopeLabel || 'Current project';
         state.error = message.error || '';
+        state.contentSearchPending = message.contentSearchPending === true;
+        state.searchContent = state.searchContent === true;
+        state.matchCase = state.matchCase === true;
+        state.matchWholeWord = state.matchWholeWord === true;
         if (!message.state || message.state.projectExpanded === undefined) {
           state.projectExpanded = projectExpanded || {};
         }
         if (!state.projectExpanded) {
           state.projectExpanded = {};
         }
-        searchEl.value = state.search || '';
+        if (searchEl.value !== (state.search || '')) {
+          searchEl.value = state.search || '';
+        }
+        hydrated = true;
         render();
         const hydratedView = (message.state && message.state.view) || state.view;
         if (lastHydratedView !== undefined && hydratedView !== lastHydratedView) {
@@ -390,46 +515,100 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       }
     });
 
-    function openSelect(selectEl) {
-      if (typeof selectEl.showPicker === 'function') {
-        try {
-          selectEl.showPicker();
-          return;
-        } catch (error) {
-          selectEl.focus();
-          return;
-        }
-      }
-      selectEl.focus();
-    }
-
-    function selectedOptionLabel(selectEl) {
-      const option = selectEl.options[selectEl.selectedIndex];
-      return option ? option.textContent : '';
-    }
-
     function setButtonHint(button, text) {
       button.title = text;
       button.setAttribute('aria-label', text);
     }
 
+    function filterLabel() {
+      return state.filterMode === 'all' ? 'All projects' : (state.scopeLabel || 'Current project');
+    }
+
+    function sortOptions() {
+      const options = [
+        { value: 'modified-desc', label: 'Modified (newest)' },
+        { value: 'modified-asc', label: 'Modified (oldest)' },
+        { value: 'name-asc', label: 'Name (A-Z)' },
+        { value: 'name-desc', label: 'Name (Z-A)' },
+      ];
+      if (state.view === 'plans') {
+        options.push({ value: 'completed-asc', label: 'Incomplete first' });
+        options.push({ value: 'completed-desc', label: 'Completed first' });
+        return options;
+      }
+      options.push({ value: 'archived-asc', label: 'Active first' });
+      options.push({ value: 'archived-desc', label: 'Archived first' });
+      return options;
+    }
+
+    function sortLabel() {
+      const value = state.sortField + '-' + state.sortDirection;
+      const match = sortOptions().find(item => item.value === value);
+      return match ? match.label : 'Modified (newest)';
+    }
+
     function renderHeader() {
+      if (!hydrated) {
+        loadSpinnerEl.hidden = false;
+        viewTitleTextEl.textContent = 'Loading…';
+      } else {
+        loadSpinnerEl.hidden = true;
+        viewTitleTextEl.textContent = state.view === 'plans' ? 'Plans' : 'Chats';
+      }
       const plansView = state.view === 'plans';
-      viewTitleEl.textContent = plansView ? 'Plans' : 'Chats';
       viewToggleBtn.innerHTML = plansView ? chatIcon() : planOpenIcon();
       setButtonHint(viewToggleBtn, plansView ? 'Switch to Chats' : 'Switch to Plans');
-      setButtonHint(filterButton, selectedOptionLabel(filterEl));
-      setButtonHint(sortButton, selectedOptionLabel(sortEl));
-      filterEl.title = selectedOptionLabel(filterEl);
-      sortEl.title = selectedOptionLabel(sortEl);
+      setButtonHint(filterButton, filterLabel());
+      setButtonHint(sortButton, sortLabel());
+      syncFilterMenuContext();
+      syncSortMenuContext();
+    }
+
+    function syncFilterMenuContext() {
+      filterButton.dataset.vscodeContext = JSON.stringify({
+        webviewSection: 'plansAndChatsFilter',
+        plansAndChatsFilter: state.filterMode === 'all' ? 'all' : 'current',
+        preventDefaultContextMenuItems: true,
+      });
+    }
+
+    function syncSortMenuContext() {
+      sortButton.dataset.vscodeContext = JSON.stringify({
+        webviewSection: 'plansAndChatsSort',
+        plansAndChatsSortView: state.view === 'chats' ? 'chats' : 'plans',
+        plansAndChatsSort: state.sortField + '-' + state.sortDirection,
+        preventDefaultContextMenuItems: true,
+      });
+    }
+
+    function openNativeMenu(button, event) {
+      event.preventDefault();
+      event.stopPropagation();
+      button.dispatchEvent(new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        button: 2,
+      }));
+    }
+
+    function syncSearchControls() {
+      const hasText = Boolean(searchEl.value);
+      clearSearchBtn.hidden = !hasText;
+      searchEl.placeholder = state.searchContent ? 'Filter by title and content' : 'Filter by title';
+      contentToggleBtn.setAttribute('aria-pressed', state.searchContent ? 'true' : 'false');
+      setButtonHint(contentToggleBtn, state.searchContent ? 'Search titles only' : 'Search titles and content');
+      matchCaseBtn.setAttribute('aria-pressed', state.matchCase ? 'true' : 'false');
+      matchWordBtn.setAttribute('aria-pressed', state.matchWholeWord ? 'true' : 'false');
+      searchSpinnerSlotEl.hidden = !state.contentSearchPending;
+      searchFieldEl.classList.toggle('has-clear', hasText);
+      searchFieldEl.classList.toggle('has-spinner', state.contentSearchPending);
     }
 
     function render() {
-      syncFilterOptions();
-      filterEl.value = state.filterMode === 'all' ? 'all' : 'current';
-      syncSortOptions();
-      sortEl.value = state.sortField + '-' + state.sortDirection;
       renderHeader();
+      syncSearchControls();
 
       if (state.error) {
         listEl.innerHTML = '<div class="error"></div>';
@@ -439,7 +618,8 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       const grouped = state.groupMode === 'projects' || state.groupMode === 'all';
       const empty = grouped ? !state.groups.length : !state.roots.length;
       if (empty) {
-        listEl.innerHTML = '<div class="empty">No matching history items.</div>';
+        listEl.innerHTML = '<div class="empty"></div>';
+        listEl.firstChild.textContent = state.contentSearchPending ? 'Searching…' : 'No matching history items.';
         return;
       }
 
@@ -455,13 +635,6 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         listEl.appendChild(renderRoot(root, false));
       }
       syncTitleTooltips();
-    }
-
-    function syncFilterOptions() {
-      const current = filterEl.querySelector('option[value="current"]');
-      if (current) {
-        current.textContent = state.scopeLabel || 'Current project';
-      }
     }
 
     function renderGroup(group, nested) {
@@ -498,52 +671,6 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         }
       }
       return wrap;
-    }
-
-    function syncSortOptions() {
-      const completedAsc = sortEl.querySelector('option[value="completed-asc"]');
-      const completedDesc = sortEl.querySelector('option[value="completed-desc"]');
-      const archivedAsc = sortEl.querySelector('option[value="archived-asc"]');
-      const archivedDesc = sortEl.querySelector('option[value="archived-desc"]');
-      if (state.view === 'plans') {
-        if (!completedAsc) {
-          const asc = document.createElement('option');
-          asc.value = 'completed-asc';
-          asc.textContent = 'Incomplete first';
-          sortEl.appendChild(asc);
-        }
-        if (!completedDesc) {
-          const desc = document.createElement('option');
-          desc.value = 'completed-desc';
-          desc.textContent = 'Completed first';
-          sortEl.appendChild(desc);
-        }
-        if (archivedAsc) {
-          archivedAsc.remove();
-        }
-        if (archivedDesc) {
-          archivedDesc.remove();
-        }
-        return;
-      }
-      if (completedAsc) {
-        completedAsc.remove();
-      }
-      if (completedDesc) {
-        completedDesc.remove();
-      }
-      if (!archivedAsc) {
-        const asc = document.createElement('option');
-        asc.value = 'archived-asc';
-        asc.textContent = 'Active first';
-        sortEl.appendChild(asc);
-      }
-      if (!archivedDesc) {
-        const desc = document.createElement('option');
-        desc.value = 'archived-desc';
-        desc.textContent = 'Archived first';
-        sortEl.appendChild(desc);
-      }
     }
 
     function renderRoot(root, nested) {

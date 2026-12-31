@@ -80,6 +80,7 @@ describe('filter defaults and project scope', () => {
         assert.equal(single.chatsSortField, 'modified');
         assert.equal(single.chatsSortDirection, 'desc');
         assert.equal(single.view, 'plans');
+        assert.equal(single.searchContent, false);
     });
 
     it('hides unknown-project items unless the filter is all projects', () => {
@@ -201,6 +202,60 @@ describe('filter defaults and project scope', () => {
         assert.equal(matched[0].id, 'plan-a');
         assert.equal(matched[0].children[0]?.title, 'Alpha chat');
         assert.equal(searchRoots(roots, 'Alpha chat').length, 0);
+    });
+
+    it('matches plan body text only when content search is enabled', () => {
+        const catalog = buildCatalog({
+            headers,
+            planRegistry: {
+                'plan-a': {
+                    id: 'plan-a',
+                    name: 'Alpha plan',
+                    uri: { external: planFiles[0].uri },
+                    createdBy: 'chat-a',
+                    editedBy: ['chat-a'],
+                    referencedBy: ['chat-a'],
+                    builtBy: {},
+                    lastUpdatedAt: 80,
+                },
+            },
+            ofsPlanLinks: [],
+            manifests: [],
+            planFiles: [{ ...planFiles[0], content: '# Alpha plan\n\nUnique body phrase xyzzy' }],
+            globalPlansDir: 'c:/Users/me/.cursor/plans',
+            platform: 'win32',
+        });
+        const roots = buildTree(catalog, 'plans');
+        const contentById = new Map([['plan:plan-a', catalog.plans[0]?.content || '']]);
+        assert.equal(searchRoots(roots, 'xyzzy').length, 0);
+        const matched = searchRoots(roots, 'xyzzy', contentById);
+        assert.equal(matched.length, 1);
+        assert.equal(matched[0].id, 'plan-a');
+        assert.equal(matched[0].children[0]?.title, 'Alpha chat');
+        assert.equal(searchRoots(roots, 'Alpha chat', contentById).length, 0);
+    });
+
+    it('keeps searchContent only when the stored value is true', () => {
+        assert.equal(normalizeUiState({ searchContent: true }, 1).searchContent, true);
+        assert.equal(normalizeUiState({ searchContent: false }, 1).searchContent, false);
+        assert.equal(normalizeUiState({ searchContent: 'yes' }, 1).searchContent, false);
+        assert.equal(normalizeUiState({}, 1).searchContent, false);
+        assert.equal(normalizeUiState({ matchCase: true, matchWholeWord: true }, 1).matchCase, true);
+        assert.equal(normalizeUiState({ matchCase: true, matchWholeWord: true }, 1).matchWholeWord, true);
+        assert.equal(normalizeUiState({}, 1).matchCase, false);
+        assert.equal(normalizeUiState({}, 1).matchWholeWord, false);
+    });
+
+    it('honors match case and whole word for root titles', () => {
+        const roots = [
+            { kind: 'plan' as const, id: '1', title: 'Alpha plan', modifiedAt: 1, children: [] },
+            { kind: 'plan' as const, id: '2', title: 'Alphabet', modifiedAt: 2, children: [] },
+        ];
+        assert.equal(searchRoots(roots, 'alpha').length, 2);
+        assert.deepEqual(searchRoots(roots, 'Alpha', undefined, { matchCase: true }).map(root => root.id), ['1', '2']);
+        assert.deepEqual(searchRoots(roots, 'alpha', undefined, { matchCase: true }).map(root => root.id), []);
+        assert.deepEqual(searchRoots(roots, 'Alpha', undefined, { matchWholeWord: true }).map(root => root.id), ['1']);
+        assert.deepEqual(searchRoots(roots, 'alpha', undefined, { matchCase: true, matchWholeWord: true }).map(root => root.id), []);
     });
 });
 

@@ -34,6 +34,7 @@ export interface PlanRecord {
     workspaceId?: string;
     workspaceLabel?: string;
     chatIds: string[];
+    content: string;
 }
 
 export interface Catalog {
@@ -87,6 +88,9 @@ export interface UiState {
     chatsSortField: SortField;
     chatsSortDirection: SortDirection;
     search: string;
+    searchContent: boolean;
+    matchCase: boolean;
+    matchWholeWord: boolean;
 }
 
 export interface UriLike {
@@ -163,6 +167,7 @@ export interface PlanFileRecord {
     fsPath?: string;
     modifiedAt: number;
     completed: boolean;
+    content?: string;
 }
 
 export interface EditorSnapshot {

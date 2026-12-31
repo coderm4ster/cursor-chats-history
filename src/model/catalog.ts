@@ -281,6 +281,7 @@ function toPlanRecord(
         workspaceId: assigned.workspaceId,
         workspaceLabel: assigned.workspaceLabel,
         chatIds,
+        content: file?.content || '',
     };
 }
 

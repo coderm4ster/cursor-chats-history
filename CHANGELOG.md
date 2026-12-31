@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- The search box placeholder is Filter by title. A gray clear icon appears while the box has text.
+- A content toggle beside the search box also searches plan text and chat message text. Title matches appear immediately, and content matches are added while a progress indicator is shown inside the search box.
+- Match Case and Match Whole Word toggles sit beside the content search toggle. An active toggle is green.
+- Project filter and sort lists open as the editor context menu at the clicked icon. The active choice is marked with a check in the menu label.
+- The sidebar header shows Loading… with a progress indicator until plans and chats are detected.
+- Right-clicking the history panel no longer opens the default Cut, Copy, and Paste menu.
+- Text in the history panel can no longer be selected, except in the search box.
+- Archived chat names are struck through.
+
 ## 1.0.1
 
 - Clicking a chat or plan opens it in a new tab. If that chat or plan is already open, the existing tab is focused, including when it is pinned.

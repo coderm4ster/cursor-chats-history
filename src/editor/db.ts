@@ -28,6 +28,106 @@ export async function readEditorSnapshot(dbPath: string = getGlobalDbPath()): Pr
     return { ...headersAndRegistry, manifests };
 }
 
+export async function readChatSearchTexts(
+    composerIds: string | readonly string[],
+    dbPath: string = getGlobalDbPath(),
+): Promise<Map<string, string>> {
+    const ids = (Array.isArray(composerIds) ? composerIds : [composerIds])
+        .filter((id): id is string => typeof id === 'string' && id.length > 0);
+    return withBusyRetry(() => readChatSearchTextsFromDb(dbPath, ids));
+}
+
+function readChatSearchTextsFromDb(dbPath: string, composerIds: string[]): Map<string, string> {
+    const texts = new Map<string, string>();
+    if (!composerIds.length) {
+        return texts;
+    }
+    if (!fs.existsSync(dbPath)) {
+        throw new EditorDbError(`Grok Build database not found: ${dbPath}`);
+    }
+
+    const db = new DatabaseSync(dbPath, { readOnly: true });
+    try {
+        for (const composerId of composerIds) {
+            texts.set(composerId, readOneChatSearchText(db, composerId));
+        }
+        return texts;
+    } finally {
+        db.close();
+    }
+}
+
+function readOneChatSearchText(db: DatabaseSync, composerId: string): string {
+    try {
+        const headerIds = readConversationBubbleIds(db, composerId);
+        const parts: string[] = [];
+        if (headerIds) {
+            for (const bubbleId of headerIds) {
+                const text = readBubbleText(db, composerId, bubbleId);
+                if (text) {
+                    parts.push(text);
+                }
+            }
+            return parts.join('\n');
+        }
+
+        const rows = db.prepare(
+            'SELECT key, value FROM cursorDiskKV WHERE key >= ? AND key < ?',
+        ).all(`bubbleId:${composerId}:`, `bubbleId:${composerId};`) as Array<Record<string, unknown>>;
+        for (const row of rows) {
+            const text = bubbleSearchText(parseJsonObject(asText(row.value)));
+            if (text) {
+                parts.push(text);
+            }
+        }
+        return parts.join('\n');
+    } catch (error) {
+        if (isBusyError(error)) {
+            throw error;
+        }
+        return '';
+    }
+}
+
+function readConversationBubbleIds(db: DatabaseSync, composerId: string): string[] | undefined {
+    const row = db.prepare('SELECT value FROM cursorDiskKV WHERE key = ?').get(`composerData:${composerId}`) as
+        | { value?: unknown }
+        | undefined;
+    if (!row) {
+        return undefined;
+    }
+    const parsed = parseJsonObject(asText(row.value));
+    const headers = parsed?.fullConversationHeadersOnly;
+    if (!Array.isArray(headers) || !headers.length) {
+        return undefined;
+    }
+    const ids: string[] = [];
+    for (const item of headers) {
+        if (!item || typeof item !== 'object') {
+            continue;
+        }
+        const bubbleId = (item as { bubbleId?: unknown }).bubbleId;
+        if (typeof bubbleId === 'string' && bubbleId) {
+            ids.push(bubbleId);
+        }
+    }
+    return ids.length ? ids : undefined;
+}
+
+function readBubbleText(db: DatabaseSync, composerId: string, bubbleId: string): string {
+    const row = db.prepare('SELECT value FROM cursorDiskKV WHERE key = ?').get(`bubbleId:${composerId}:${bubbleId}`) as
+        | { value?: unknown }
+        | undefined;
+    if (!row) {
+        return '';
+    }
+    return bubbleSearchText(parseJsonObject(asText(row.value)));
+}
+
+function bubbleSearchText(parsed: Record<string, unknown> | undefined): string {
+    return typeof parsed?.text === 'string' ? parsed.text.trim() : '';
+}
+
 function readDatabase(dbPath: string): Omit<EditorSnapshot, 'manifests'> {
     if (!fs.existsSync(dbPath)) {
         throw new EditorDbError(`Grok Build database not found: ${dbPath}`);
