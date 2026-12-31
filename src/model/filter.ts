@@ -119,7 +119,10 @@ export function resolveFilterContext(
     };
 }
 
-export function allowedProjectIds(state: UiState, context: FilterContext): string[] | undefined {
+export function allowedProjectIds(
+    state: Pick<UiState, 'filterMode'>,
+    context: FilterContext,
+): string[] | undefined {
     if (state.filterMode === 'all') {
         return undefined;
     }
@@ -128,7 +131,7 @@ export function allowedProjectIds(state: UiState, context: FilterContext): strin
 
 export function matchesProjectFilter(
     projectId: string | undefined,
-    state: UiState,
+    state: Pick<UiState, 'filterMode'>,
     context: FilterContext,
     workspaceId?: string,
 ): boolean {
@@ -145,7 +148,11 @@ export function matchesProjectFilter(
     return Boolean(context.workspaceFileId && workspaceId === context.workspaceFileId);
 }
 
-export function filterCatalog(catalog: Catalog, state: UiState, context: FilterContext): Catalog {
+export function filterCatalog(
+    catalog: Catalog,
+    state: Pick<UiState, 'filterMode'>,
+    context: FilterContext,
+): Catalog {
     return {
         plans: catalog.plans.filter(plan => matchesProjectFilter(plan.projectId, state, context, plan.workspaceId)),
         chats: catalog.chats.filter(chat => matchesProjectFilter(chat.projectId, state, context, chat.workspaceId)),

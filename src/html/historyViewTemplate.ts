@@ -25,6 +25,46 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       user-select: text;
       -webkit-user-select: text;
     }
+    .panel {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+    }
+    #mainPanel {
+      flex: 1 1 auto;
+    }
+    #pinnedPanel {
+      flex: 0 0 auto;
+      overflow: hidden;
+    }
+    #pinnedPanel[hidden],
+    #splitter[hidden] {
+      display: none;
+    }
+    .splitter {
+      flex: 0 0 10px;
+      height: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: row-resize;
+      background: var(--vscode-sideBarSectionHeader-background, var(--vscode-editor-background, transparent));
+      border-top: 1px solid var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border));
+      border-bottom: 1px solid var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border));
+    }
+    .splitter-handle {
+      width: 28px;
+      height: 3px;
+      border-radius: 2px;
+      background: var(--vscode-icon-foreground);
+      opacity: 0.75;
+      pointer-events: none;
+    }
+    .splitter:hover .splitter-handle,
+    .splitter:focus-visible .splitter-handle {
+      opacity: 1;
+    }
     .toolbar {
       display: flex;
       flex-direction: column;
@@ -40,7 +80,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       min-width: 0;
       flex-wrap: nowrap;
     }
-    #viewTitle {
+    .viewTitle {
       display: flex;
       align-items: center;
       gap: 6px;
@@ -49,7 +89,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       font-weight: 600;
       text-align: left;
     }
-    #viewTitleText {
+    .viewTitleText {
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -70,7 +110,8 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     }
     .toolbar-actions button,
     .search button,
-    .search-clear {
+    .search-clear,
+    .more {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -85,12 +126,14 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     }
     .toolbar-actions button:hover,
     .search button:hover,
-    .search-clear:hover {
+    .search-clear:hover,
+    .more:hover {
       background: var(--vscode-toolbar-hoverBackground);
     }
     .toolbar-actions button svg,
     .search button svg,
-    .search-clear svg {
+    .search-clear svg,
+    .more svg {
       width: 16px;
       height: 16px;
       display: block;
@@ -124,6 +167,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     }
     .list {
       flex: 1;
+      min-height: 0;
       overflow: auto;
       padding: 4px 0 8px;
     }
@@ -207,6 +251,17 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       font-size: 11px;
       margin-left: 8px;
     }
+    .more {
+      display: none;
+      flex-shrink: 0;
+      width: 20px;
+      height: 16px;
+      padding: 0;
+    }
+    .row:hover .more,
+    .row:focus-within .more {
+      display: inline-flex;
+    }
     .search {
       display: flex;
       align-items: center;
@@ -260,52 +315,71 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
   </style>
 </head>
 <body data-vscode-context='{"preventDefaultContextMenuItems":true}'>
-  <div class="toolbar">
-    <div class="toolbar-row">
-      <div id="viewTitle">
-        <span id="loadSpinner" class="spinner" aria-hidden="true"></span>
-        <span id="viewTitleText">Loading…</span>
-      </div>
-      <div class="toolbar-actions">
-        <button id="viewToggle" type="button" title="Switch to Chats" aria-label="Switch to Chats"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg></button>
-        <span class="icon-select">
-          <button id="filterButton" type="button" title="Current project" aria-label="Current project" data-vscode-context='{"webviewSection":"plansAndChatsFilter","plansAndChatsFilter":"current","preventDefaultContextMenuItems":true}'>
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2 4.5h4.2L7.5 6H14v7H2z"/></svg>
-          </button>
-        </span>
-        <span class="icon-select">
-          <button id="sortButton" type="button" title="Modified (newest)" aria-label="Modified (newest)" data-vscode-context='{"webviewSection":"plansAndChatsSort","plansAndChatsSortView":"plans","plansAndChatsSort":"modified-desc","preventDefaultContextMenuItems":true}'>
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4 3v10M2.5 11.5 4 13l1.5-1.5M8 4.5h6M8 8h4.5M8 11.5h3"/></svg>
-          </button>
-        </span>
+  <div id="pinnedPanel" class="panel" hidden>
+    <div class="toolbar">
+      <div class="toolbar-row">
+        <div class="viewTitle">
+          <span id="pinnedLoadSpinner" class="spinner" aria-hidden="true"></span>
+          <span id="pinnedViewTitleText" class="viewTitleText">Loading…</span>
+        </div>
+        <div class="toolbar-actions">
+          <span class="icon-select">
+            <button id="pinnedSortButton" type="button" title="Modified (newest)" aria-label="Modified (newest)" data-vscode-context='{"webviewSection":"plansAndChatsPinnedSort","plansAndChatsPinnedSort":"modified-desc","preventDefaultContextMenuItems":true}'>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4 3v10M2.5 11.5 4 13l1.5-1.5M8 4.5h6M8 8h4.5M8 11.5h3"/></svg>
+            </button>
+          </span>
+        </div>
       </div>
     </div>
+    <div id="pinnedList" class="list"></div>
   </div>
-  <div id="list" class="list"></div>
-  <div class="search">
-    <div class="search-field">
-      <input id="search" type="text" placeholder="Filter by title" />
-      <span id="searchSpinnerSlot" class="search-spinner-slot" hidden>
-        <span id="searchSpinner" class="spinner" aria-hidden="true"></span>
-      </span>
-      <button id="clearSearch" class="search-clear" type="button" title="Clear search" aria-label="Clear search" hidden>
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4 4l8 8M12 4l-8 8"/></svg>
-      </button>
+  <div id="splitter" class="splitter" role="separator" aria-orientation="horizontal" hidden>
+    <span class="splitter-handle" aria-hidden="true"></span>
+  </div>
+  <div id="mainPanel" class="panel">
+    <div class="toolbar">
+      <div class="toolbar-row">
+        <div class="viewTitle">
+          <span id="loadSpinner" class="spinner" aria-hidden="true"></span>
+          <span id="viewTitleText" class="viewTitleText">Loading…</span>
+        </div>
+        <div class="toolbar-actions">
+          <button id="viewToggle" type="button" title="Switch to Chats" aria-label="Switch to Chats"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg></button>
+          <span class="icon-select">
+            <button id="sortButton" type="button" title="Modified (newest)" aria-label="Modified (newest)" data-vscode-context='{"webviewSection":"plansAndChatsSort","plansAndChatsSortView":"plans","plansAndChatsSort":"modified-desc","preventDefaultContextMenuItems":true}'>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4 3v10M2.5 11.5 4 13l1.5-1.5M8 4.5h6M8 8h4.5M8 11.5h3"/></svg>
+            </button>
+          </span>
+        </div>
+      </div>
     </div>
-    <div class="search-actions">
-      <button id="contentToggle" type="button" title="Search titles and content" aria-label="Search titles and content" aria-pressed="false">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3.5" y="2" width="9" height="12" rx="1"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3.5"/></svg>
-      </button>
-      <button id="matchCaseToggle" type="button" title="Match Case" aria-label="Match Case" aria-pressed="false">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2.5 12.5 5.2 4h1.4l2.7 8.5M3.4 9.6h4.2"/><path d="M10.2 12.5V8.2c0-1.3.8-2.1 2-2.1s2 .8 2 2.1v4.3M10.2 10.2h4"/></svg>
-      </button>
-      <button id="matchWordToggle" type="button" title="Match Whole Word" aria-label="Match Whole Word" aria-pressed="false">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2.2 11.2V6.4c0-1 .6-1.6 1.5-1.6s1.5.6 1.5 1.6v4.8M2.2 8.8h3"/><path d="M7.4 4.6v6.6h1.1c1.5 0 2.4-.9 2.4-2.3V6.9c0-1.4-.9-2.3-2.4-2.3H7.4z"/><path d="M2 13.2h12"/></svg>
-      </button>
+    <div id="list" class="list"></div>
+    <div class="search">
+      <div class="search-field" id="searchField">
+        <input id="search" type="text" placeholder="Filter by title" />
+        <span id="searchSpinnerSlot" class="search-spinner-slot" hidden>
+          <span id="searchSpinner" class="spinner" aria-hidden="true"></span>
+        </span>
+        <button id="clearSearch" class="search-clear" type="button" title="Clear search" aria-label="Clear search" hidden>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+      <div class="search-actions">
+        <button id="contentToggle" type="button" title="Search titles and content" aria-label="Search titles and content" aria-pressed="false">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3.5" y="2" width="9" height="12" rx="1"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3.5"/></svg>
+        </button>
+        <button id="matchCaseToggle" type="button" title="Match Case" aria-label="Match Case" aria-pressed="false">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2.5 12.5 5.2 4h1.4l2.7 8.5M3.4 9.6h4.2"/><path d="M10.2 12.5V8.2c0-1.3.8-2.1 2-2.1s2 .8 2 2.1v4.3M10.2 10.2h4"/></svg>
+        </button>
+        <button id="matchWordToggle" type="button" title="Match Whole Word" aria-label="Match Whole Word" aria-pressed="false">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2.2 11.2V6.4c0-1 .6-1.6 1.5-1.6s1.5.6 1.5 1.6v4.8M2.2 8.8h3"/><path d="M7.4 4.6v6.6h1.1c1.5 0 2.4-.9 2.4-2.3V6.9c0-1.4-.9-2.3-2.4-2.3H7.4z"/><path d="M2 13.2h12"/></svg>
+        </button>
+      </div>
     </div>
   </div>
   <script nonce="{{NONCE}}">
     const vscode = acquireVsCodeApi();
+    const saved = vscode.getState() || {};
     const state = {
       view: 'plans',
       filterMode: 'current',
@@ -323,34 +397,90 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       groups: [],
       groupMode: 'flat',
       scopeLabel: 'Current project',
-      expanded: {},
-      projectExpanded: {},
+      expanded: saved.expanded || {},
+      projectExpanded: saved.projectExpanded || {},
       error: '',
       contentSearchPending: false,
     };
+    const pinned = {
+      filterMode: 'current',
+      sortField: 'modified',
+      sortDirection: 'desc',
+      search: '',
+      searchContent: false,
+      matchCase: false,
+      matchWholeWord: false,
+      roots: [],
+      groups: [],
+      groupMode: 'flat',
+      scopeLabel: 'Current project',
+      expanded: (saved.pinned && saved.pinned.expanded) || {},
+      projectExpanded: (saved.pinned && saved.pinned.projectExpanded) || {},
+      error: '',
+      contentSearchPending: false,
+    };
+    let pins = [];
+    let layout = { mode: 'auto', height: 0 };
+    let draggingSplitter = false;
 
+    const pinnedPanelEl = document.getElementById('pinnedPanel');
+    const splitterEl = document.getElementById('splitter');
+    const mainPanelEl = document.getElementById('mainPanel');
     const listEl = document.getElementById('list');
+    const pinnedListEl = document.getElementById('pinnedList');
     const searchEl = document.getElementById('search');
     const clearSearchBtn = document.getElementById('clearSearch');
     const contentToggleBtn = document.getElementById('contentToggle');
     const matchCaseBtn = document.getElementById('matchCaseToggle');
     const matchWordBtn = document.getElementById('matchWordToggle');
-    const searchFieldEl = document.querySelector('.search-field');
+    const searchFieldEl = document.getElementById('searchField');
     const searchSpinnerSlotEl = document.getElementById('searchSpinnerSlot');
+    const viewTitleTextEl = document.getElementById('viewTitleText');
+    const pinnedViewTitleTextEl = document.getElementById('pinnedViewTitleText');
+    const loadSpinnerEl = document.getElementById('loadSpinner');
+    const pinnedLoadSpinnerEl = document.getElementById('pinnedLoadSpinner');
+    const viewToggleBtn = document.getElementById('viewToggle');
+    const sortButton = document.getElementById('sortButton');
+    const pinnedSortButton = document.getElementById('pinnedSortButton');
     let searchTimer;
     let searchTouched = false;
-    const viewTitleEl = document.getElementById('viewTitle');
-    const viewTitleTextEl = document.getElementById('viewTitleText');
-    const loadSpinnerEl = document.getElementById('loadSpinner');
-    const viewToggleBtn = document.getElementById('viewToggle');
-    const filterButton = document.getElementById('filterButton');
-    const sortButton = document.getElementById('sortButton');
     let lastHydratedView;
     let hydrated = false;
 
+    const main = {
+      id: 'main',
+      state,
+      listEl,
+      searchEl,
+      clearSearchBtn,
+      contentToggleBtn,
+      matchCaseBtn,
+      matchWordBtn,
+      searchFieldEl,
+      searchSpinnerSlotEl,
+      viewTitleTextEl,
+      loadSpinnerEl,
+      sortButton,
+    };
+    const pinnedPanel = {
+      id: 'pinned',
+      state: pinned,
+      listEl: pinnedListEl,
+      viewTitleTextEl: pinnedViewTitleTextEl,
+      loadSpinnerEl: pinnedLoadSpinnerEl,
+      sortButton: pinnedSortButton,
+    };
+
     new ResizeObserver(() => {
-      syncTitleTooltips();
+      syncTitleTooltips(listEl);
+      syncTitleTooltips(pinnedListEl);
     }).observe(listEl);
+    new ResizeObserver(() => {
+      syncTitleTooltips(pinnedListEl);
+    }).observe(pinnedListEl);
+    new ResizeObserver(() => {
+      applyPinnedLayout();
+    }).observe(document.body);
 
     function persistAndRender() {
       vscode.setState({
@@ -368,6 +498,10 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         matchWholeWord: state.matchWholeWord,
         expanded: state.expanded,
         projectExpanded: state.projectExpanded,
+        pinned: {
+          expanded: pinned.expanded,
+          projectExpanded: pinned.projectExpanded,
+        },
       });
       render();
     }
@@ -387,6 +521,22 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         searchContent: state.searchContent,
         matchCase: state.matchCase,
         matchWholeWord: state.matchWholeWord,
+      });
+    }
+
+    function postPinnedUi() {
+      vscode.postMessage({
+        type: 'pinnedUiChanged',
+        sortField: pinned.sortField,
+        sortDirection: pinned.sortDirection,
+      });
+    }
+
+    function postLayout() {
+      vscode.postMessage({
+        type: 'pinnedLayoutChanged',
+        mode: layout.mode,
+        height: layout.height,
       });
     }
 
@@ -447,13 +597,13 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     viewToggleBtn.addEventListener('click', () => {
       switchView(state.view === 'plans' ? 'chats' : 'plans');
     });
-    filterButton.addEventListener('click', event => {
-      syncFilterMenuContext();
-      openNativeMenu(filterButton, event);
-    });
     sortButton.addEventListener('click', event => {
-      syncSortMenuContext();
+      syncSortMenuContext(main);
       openNativeMenu(sortButton, event);
+    });
+    pinnedSortButton.addEventListener('click', event => {
+      syncSortMenuContext(pinnedPanel);
+      openNativeMenu(pinnedSortButton, event);
     });
     searchEl.addEventListener('input', () => {
       applySearch(searchEl.value, false);
@@ -482,28 +632,48 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       const message = event.data;
       if (message.type === 'hydrate') {
         const incomingSearch = message.state && typeof message.state.search === 'string' ? message.state.search : '';
-        if (searchTouched && incomingSearch !== searchEl.value) {
-          return;
+        if (!(searchTouched && incomingSearch !== searchEl.value)) {
+          const projectExpanded = state.projectExpanded;
+          Object.assign(state, message.state || {});
+          state.roots = message.roots || [];
+          state.groups = message.groups || [];
+          state.groupMode = message.groupMode || 'flat';
+          state.scopeLabel = message.scopeLabel || 'Current project';
+          state.error = message.error || '';
+          state.contentSearchPending = message.contentSearchPending === true;
+          state.searchContent = state.searchContent === true;
+          state.matchCase = state.matchCase === true;
+          state.matchWholeWord = state.matchWholeWord === true;
+          if (!message.state || message.state.projectExpanded === undefined) {
+            state.projectExpanded = projectExpanded || {};
+          }
+          if (!state.projectExpanded) {
+            state.projectExpanded = {};
+          }
+          if (!state.expanded) {
+            state.expanded = {};
+          }
+          if (searchEl.value !== (state.search || '')) {
+            searchEl.value = state.search || '';
+          }
         }
-        const projectExpanded = state.projectExpanded;
-        Object.assign(state, message.state || {});
-        state.roots = message.roots || [];
-        state.groups = message.groups || [];
-        state.groupMode = message.groupMode || 'flat';
-        state.scopeLabel = message.scopeLabel || 'Current project';
-        state.error = message.error || '';
-        state.contentSearchPending = message.contentSearchPending === true;
-        state.searchContent = state.searchContent === true;
-        state.matchCase = state.matchCase === true;
-        state.matchWholeWord = state.matchWholeWord === true;
-        if (!message.state || message.state.projectExpanded === undefined) {
-          state.projectExpanded = projectExpanded || {};
-        }
-        if (!state.projectExpanded) {
-          state.projectExpanded = {};
-        }
-        if (searchEl.value !== (state.search || '')) {
-          searchEl.value = state.search || '';
+        const pinnedProjectExpanded = pinned.projectExpanded;
+        const pinnedExpanded = pinned.expanded;
+        Object.assign(pinned, message.pinnedState || {});
+        pinned.roots = message.pinnedRoots || [];
+        pinned.groups = message.pinnedGroups || [];
+        pinned.groupMode = message.pinnedGroupMode || 'flat';
+        pinned.scopeLabel = message.pinnedScopeLabel || 'Current project';
+        pinned.error = message.error || '';
+        pinned.contentSearchPending = false;
+        pinned.projectExpanded = pinnedProjectExpanded || {};
+        pinned.expanded = pinnedExpanded || {};
+        pins = Array.isArray(message.pins) ? message.pins : [];
+        if (!draggingSplitter && message.pinnedLayout) {
+          layout = {
+            mode: message.pinnedLayout.mode === 'manual' ? 'manual' : 'auto',
+            height: typeof message.pinnedLayout.height === 'number' ? message.pinnedLayout.height : 0,
+          };
         }
         hydrated = true;
         render();
@@ -520,18 +690,21 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       button.setAttribute('aria-label', text);
     }
 
-    function filterLabel() {
-      return state.filterMode === 'all' ? 'All projects' : (state.scopeLabel || 'Current project');
-    }
-
-    function sortOptions() {
+    function sortOptions(panel) {
       const options = [
         { value: 'modified-desc', label: 'Modified (newest)' },
         { value: 'modified-asc', label: 'Modified (oldest)' },
         { value: 'name-asc', label: 'Name (A-Z)' },
         { value: 'name-desc', label: 'Name (Z-A)' },
       ];
-      if (state.view === 'plans') {
+      if (panel.id === 'pinned') {
+        options.push({ value: 'completed-asc', label: 'Incomplete first' });
+        options.push({ value: 'completed-desc', label: 'Completed first' });
+        options.push({ value: 'archived-asc', label: 'Active first' });
+        options.push({ value: 'archived-desc', label: 'Archived first' });
+        return options;
+      }
+      if (panel.state.view === 'plans') {
         options.push({ value: 'completed-asc', label: 'Incomplete first' });
         options.push({ value: 'completed-desc', label: 'Completed first' });
         return options;
@@ -541,42 +714,42 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       return options;
     }
 
-    function sortLabel() {
-      const value = state.sortField + '-' + state.sortDirection;
-      const match = sortOptions().find(item => item.value === value);
+    function sortLabel(panel) {
+      const value = panel.state.sortField + '-' + panel.state.sortDirection;
+      const match = sortOptions(panel).find(item => item.value === value);
       return match ? match.label : 'Modified (newest)';
     }
 
-    function renderHeader() {
+    function renderHeader(panel) {
       if (!hydrated) {
-        loadSpinnerEl.hidden = false;
-        viewTitleTextEl.textContent = 'Loading…';
+        panel.loadSpinnerEl.hidden = false;
+        panel.viewTitleTextEl.textContent = 'Loading…';
       } else {
-        loadSpinnerEl.hidden = true;
-        viewTitleTextEl.textContent = state.view === 'plans' ? 'Plans' : 'Chats';
+        panel.loadSpinnerEl.hidden = true;
+        panel.viewTitleTextEl.textContent = panel.id === 'pinned' ? 'Pinned' : (panel.state.view === 'plans' ? 'Plans' : 'Chats');
       }
-      const plansView = state.view === 'plans';
-      viewToggleBtn.innerHTML = plansView ? chatIcon() : planOpenIcon();
-      setButtonHint(viewToggleBtn, plansView ? 'Switch to Chats' : 'Switch to Plans');
-      setButtonHint(filterButton, filterLabel());
-      setButtonHint(sortButton, sortLabel());
-      syncFilterMenuContext();
-      syncSortMenuContext();
+      if (panel.id === 'main') {
+        const plansView = panel.state.view === 'plans';
+        viewToggleBtn.innerHTML = plansView ? chatIcon() : planOpenIcon();
+        setButtonHint(viewToggleBtn, plansView ? 'Switch to Chats' : 'Switch to Plans');
+      }
+      setButtonHint(panel.sortButton, sortLabel(panel));
+      syncSortMenuContext(panel);
     }
 
-    function syncFilterMenuContext() {
-      filterButton.dataset.vscodeContext = JSON.stringify({
-        webviewSection: 'plansAndChatsFilter',
-        plansAndChatsFilter: state.filterMode === 'all' ? 'all' : 'current',
-        preventDefaultContextMenuItems: true,
-      });
-    }
-
-    function syncSortMenuContext() {
-      sortButton.dataset.vscodeContext = JSON.stringify({
+    function syncSortMenuContext(panel) {
+      if (panel.id === 'pinned') {
+        panel.sortButton.dataset.vscodeContext = JSON.stringify({
+          webviewSection: 'plansAndChatsPinnedSort',
+          plansAndChatsPinnedSort: panel.state.sortField + '-' + panel.state.sortDirection,
+          preventDefaultContextMenuItems: true,
+        });
+        return;
+      }
+      panel.sortButton.dataset.vscodeContext = JSON.stringify({
         webviewSection: 'plansAndChatsSort',
-        plansAndChatsSortView: state.view === 'chats' ? 'chats' : 'plans',
-        plansAndChatsSort: state.sortField + '-' + state.sortDirection,
+        plansAndChatsSortView: panel.state.view === 'chats' ? 'chats' : 'plans',
+        plansAndChatsSort: panel.state.sortField + '-' + panel.state.sortDirection,
         preventDefaultContextMenuItems: true,
       });
     }
@@ -607,39 +780,52 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     }
 
     function render() {
-      renderHeader();
-      syncSearchControls();
-
-      if (state.error) {
-        listEl.innerHTML = '<div class="error"></div>';
-        listEl.firstChild.textContent = state.error;
-        return;
+      renderPanel(main);
+      const showPinned = pins.length > 0;
+      pinnedPanelEl.hidden = !showPinned;
+      splitterEl.hidden = !showPinned;
+      if (showPinned) {
+        renderPanel(pinnedPanel);
       }
-      const grouped = state.groupMode === 'projects' || state.groupMode === 'all';
-      const empty = grouped ? !state.groups.length : !state.roots.length;
-      if (empty) {
-        listEl.innerHTML = '<div class="empty"></div>';
-        listEl.firstChild.textContent = state.contentSearchPending ? 'Searching…' : 'No matching history items.';
-        return;
-      }
-
-      listEl.innerHTML = '';
-      if (grouped) {
-        for (const group of state.groups) {
-          listEl.appendChild(renderGroup(group, false));
-        }
-        syncTitleTooltips();
-        return;
-      }
-      for (const root of state.roots) {
-        listEl.appendChild(renderRoot(root, false));
-      }
-      syncTitleTooltips();
+      applyPinnedLayout();
     }
 
-    function renderGroup(group, nested) {
+    function renderPanel(panel) {
+      renderHeader(panel);
+      if (panel.id === 'main') {
+        syncSearchControls();
+      }
+
+      if (panel.state.error) {
+        panel.listEl.innerHTML = '<div class="error"></div>';
+        panel.listEl.firstChild.textContent = panel.state.error;
+        return;
+      }
+      const grouped = panel.state.groupMode === 'projects' || panel.state.groupMode === 'all';
+      const empty = grouped ? !panel.state.groups.length : !panel.state.roots.length;
+      if (empty) {
+        panel.listEl.innerHTML = '<div class="empty"></div>';
+        panel.listEl.firstChild.textContent = panel.state.contentSearchPending ? 'Searching…' : 'No matching history items.';
+        return;
+      }
+
+      panel.listEl.innerHTML = '';
+      if (grouped) {
+        for (const group of panel.state.groups) {
+          panel.listEl.appendChild(renderGroup(panel, group, false));
+        }
+        syncTitleTooltips(panel.listEl);
+        return;
+      }
+      for (const root of panel.state.roots) {
+        panel.listEl.appendChild(renderRoot(panel, root, false));
+      }
+      syncTitleTooltips(panel.listEl);
+    }
+
+    function renderGroup(panel, group, nested) {
       const wrap = document.createElement('div');
-      const expanded = state.projectExpanded[group.id] !== false;
+      const expanded = panel.state.projectExpanded[group.id] !== false;
       const header = document.createElement('div');
       header.className = nested ? 'row project-header nested' : 'row project-header';
       header.appendChild(twist(expanded ? '▾' : '▸'));
@@ -658,33 +844,34 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       }
       header.appendChild(dateEl(group.modifiedAt));
       header.addEventListener('click', () => {
-        state.projectExpanded[group.id] = !expanded;
+        panel.state.projectExpanded[group.id] = !expanded;
         persistAndRender();
       });
       wrap.appendChild(header);
       if (expanded) {
         for (const root of group.roots || []) {
-          wrap.appendChild(renderRoot(root, nested));
+          wrap.appendChild(renderRoot(panel, root, nested));
         }
         for (const childGroup of group.groups || []) {
-          wrap.appendChild(renderGroup(childGroup, true));
+          wrap.appendChild(renderGroup(panel, childGroup, true));
         }
       }
       return wrap;
     }
 
-    function renderRoot(root, nested) {
+    function renderRoot(panel, root, nested) {
       const wrap = document.createElement('div');
       const row = document.createElement('div');
       row.className = nested ? 'row nested' : 'row';
-      const expanded = !!state.expanded[root.kind + ':' + root.id];
+      const expanded = !!panel.state.expanded[root.kind + ':' + root.id];
       row.appendChild(twist(root.children.length ? (expanded ? '▾' : '▸') : ''));
       row.appendChild(iconFor(root));
       row.appendChild(titleEl(root.title, root.kind === 'chat' && root.archived));
       row.appendChild(dateEl(root.modifiedAt));
+      row.appendChild(moreButton(root));
       row.addEventListener('click', event => {
         if (event.target.closest('.twist') && root.children.length) {
-          state.expanded[root.kind + ':' + root.id] = !expanded;
+          panel.state.expanded[root.kind + ':' + root.id] = !expanded;
           persistAndRender();
           return;
         }
@@ -706,10 +893,34 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       row.appendChild(iconFor(child));
       row.appendChild(titleEl(child.title, child.kind === 'chat' && child.archived));
       row.appendChild(dateEl(child.modifiedAt));
+      row.appendChild(moreButton(child));
       row.addEventListener('click', () => {
         vscode.postMessage({ type: 'open', kind: child.kind, id: child.id, uri: child.uri });
       });
       return row;
+    }
+
+    function moreButton(item) {
+      const button = document.createElement('button');
+      button.className = 'more';
+      button.type = 'button';
+      button.title = 'More Actions';
+      button.setAttribute('aria-label', 'More Actions');
+      button.dataset.vscodeContext = JSON.stringify({
+        webviewSection: 'plansAndChatsItem',
+        plansAndChatsItemPinned: isPinnedItem(item.kind, item.id),
+        preventDefaultContextMenuItems: true,
+      });
+      button.innerHTML = moreIcon();
+      button.addEventListener('click', event => {
+        vscode.postMessage({ type: 'itemMenu', kind: item.kind, id: item.id });
+        openNativeMenu(button, event);
+      });
+      return button;
+    }
+
+    function isPinnedItem(kind, id) {
+      return pins.some(pin => pin.kind === kind && pin.id === id);
     }
 
     function twist(text) {
@@ -726,8 +937,8 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       return el;
     }
 
-    function syncTitleTooltips() {
-      for (const el of listEl.querySelectorAll('.title')) {
+    function syncTitleTooltips(list) {
+      for (const el of list.querySelectorAll('.title')) {
         const text = el.textContent || '';
         if (text && el.scrollWidth > el.clientWidth) {
           el.title = text;
@@ -767,6 +978,110 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     function planDoneIcon() {
       return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="2" width="10" height="12" rx="1"/><path d="M5.5 8.2l1.8 1.8 3.4-3.6"/></svg>';
     }
+    function moreIcon() {
+      return '<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="12.5" cy="8" r="1.2"/></svg>';
+    }
+
+    function pinnedChromeHeight() {
+      const toolbar = pinnedPanelEl.querySelector('.toolbar');
+      return toolbar ? toolbar.offsetHeight : 0;
+    }
+
+    function mainChromeHeight() {
+      const toolbar = mainPanelEl.querySelector('.toolbar');
+      const search = mainPanelEl.querySelector('.search');
+      return (toolbar ? toolbar.offsetHeight : 0) + (search ? search.offsetHeight : 0);
+    }
+
+    function pinnedListContentHeight() {
+      const style = getComputedStyle(pinnedListEl);
+      let height = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+      for (const child of pinnedListEl.children) {
+        height += child.offsetHeight;
+      }
+      return height;
+    }
+
+    function measurePinnedNeeded() {
+      return pinnedChromeHeight() + pinnedListContentHeight();
+    }
+
+    function clampManualHeight(height) {
+      const total = document.body.clientHeight;
+      const splitter = splitterEl.hidden ? 0 : (splitterEl.offsetHeight || 10);
+      const min = pinnedChromeHeight();
+      const max = Math.max(min, total - splitter - mainChromeHeight());
+      return Math.max(min, Math.min(height, max));
+    }
+
+    function applyPinnedLayout() {
+      if (pinnedPanelEl.hidden) {
+        pinnedPanelEl.style.height = '';
+        return;
+      }
+      if (draggingSplitter) {
+        return;
+      }
+      const total = document.body.clientHeight;
+      if (layout.mode === 'manual' && layout.height > 0) {
+        pinnedPanelEl.style.height = clampManualHeight(layout.height) + 'px';
+        return;
+      }
+      const needed = measurePinnedNeeded();
+      const max = Math.floor(total / 2);
+      pinnedPanelEl.style.height = Math.min(needed, max) + 'px';
+    }
+
+    let splitterStartY = 0;
+    let splitterStartHeight = 0;
+    let splitterMoved = false;
+    splitterEl.addEventListener('pointerdown', event => {
+      if (event.button !== 0) {
+        return;
+      }
+      draggingSplitter = true;
+      splitterMoved = false;
+      splitterStartY = event.clientY;
+      splitterStartHeight = pinnedPanelEl.offsetHeight;
+      splitterEl.setPointerCapture(event.pointerId);
+    });
+    splitterEl.addEventListener('pointermove', event => {
+      if (!draggingSplitter) {
+        return;
+      }
+      const delta = event.clientY - splitterStartY;
+      if (Math.abs(delta) > 2) {
+        splitterMoved = true;
+      }
+      if (!splitterMoved) {
+        return;
+      }
+      layout.mode = 'manual';
+      layout.height = clampManualHeight(splitterStartHeight + delta);
+      pinnedPanelEl.style.height = layout.height + 'px';
+    });
+    splitterEl.addEventListener('pointerup', event => {
+      if (!draggingSplitter) {
+        return;
+      }
+      draggingSplitter = false;
+      if (splitterEl.hasPointerCapture(event.pointerId)) {
+        splitterEl.releasePointerCapture(event.pointerId);
+      }
+      if (splitterMoved) {
+        layout.mode = 'manual';
+        layout.height = pinnedPanelEl.offsetHeight;
+        postLayout();
+      }
+    });
+    splitterEl.addEventListener('dblclick', event => {
+      event.preventDefault();
+      draggingSplitter = false;
+      splitterMoved = false;
+      layout.mode = 'auto';
+      applyPinnedLayout();
+      postLayout();
+    });
 
     vscode.postMessage({ type: 'ready' });
   </script>

@@ -47,71 +47,315 @@
       ]
     },
     "commands": [
-      { "command": "plansAndChats.filterCurrent", "title": "\u2800\u00a0\u00a0Current project" },
-      { "command": "plansAndChats.filterCurrent.checked", "title": "\u2713\u00a0\u00a0Current project" },
-      { "command": "plansAndChats.filterAll", "title": "\u2800\u00a0\u00a0All projects" },
-      { "command": "plansAndChats.filterAll.checked", "title": "\u2713\u00a0\u00a0All projects" },
-      { "command": "plansAndChats.sortModifiedDesc", "title": "\u2800\u00a0\u00a0Modified (newest)" },
-      { "command": "plansAndChats.sortModifiedDesc.checked", "title": "\u2713\u00a0\u00a0Modified (newest)" },
-      { "command": "plansAndChats.sortModifiedAsc", "title": "\u2800\u00a0\u00a0Modified (oldest)" },
-      { "command": "plansAndChats.sortModifiedAsc.checked", "title": "\u2713\u00a0\u00a0Modified (oldest)" },
-      { "command": "plansAndChats.sortNameAsc", "title": "\u2800\u00a0\u00a0Name (A-Z)" },
-      { "command": "plansAndChats.sortNameAsc.checked", "title": "\u2713\u00a0\u00a0Name (A-Z)" },
-      { "command": "plansAndChats.sortNameDesc", "title": "\u2800\u00a0\u00a0Name (Z-A)" },
-      { "command": "plansAndChats.sortNameDesc.checked", "title": "\u2713\u00a0\u00a0Name (Z-A)" },
-      { "command": "plansAndChats.sortCompletedAsc", "title": "\u2800\u00a0\u00a0Incomplete first" },
-      { "command": "plansAndChats.sortCompletedAsc.checked", "title": "\u2713\u00a0\u00a0Incomplete first" },
-      { "command": "plansAndChats.sortCompletedDesc", "title": "\u2800\u00a0\u00a0Completed first" },
-      { "command": "plansAndChats.sortCompletedDesc.checked", "title": "\u2713\u00a0\u00a0Completed first" },
-      { "command": "plansAndChats.sortArchivedAsc", "title": "\u2800\u00a0\u00a0Active first" },
-      { "command": "plansAndChats.sortArchivedAsc.checked", "title": "\u2713\u00a0\u00a0Active first" },
-      { "command": "plansAndChats.sortArchivedDesc", "title": "\u2800\u00a0\u00a0Archived first" },
-      { "command": "plansAndChats.sortArchivedDesc.checked", "title": "\u2713\u00a0\u00a0Archived first" }
+      {
+        "command": "plansAndChats.filterCurrent",
+        "title": "\u200b\u2002\u2005\u00a0\u00a0Current project"
+      },
+      {
+        "command": "plansAndChats.filterCurrent.checked",
+        "title": "\u2713\u00a0\u00a0Current project"
+      },
+      {
+        "command": "plansAndChats.filterAll",
+        "title": "\u200b\u2002\u2005\u00a0\u00a0All projects"
+      },
+      {
+        "command": "plansAndChats.filterAll.checked",
+        "title": "\u2713\u00a0\u00a0All projects"
+      },
+      {
+        "command": "plansAndChats.sortModifiedDesc",
+        "title": "\u200b\u2002\u2005\u00a0\u00a0Modified (newest)"
+      },
+      {
+        "command": "plansAndChats.sortModifiedDesc.checked",
+        "title": "\u2713\u00a0\u00a0Modified (newest)"
+      },
+      {
+        "command": "plansAndChats.sortModifiedAsc",
+        "title": "\u200b\u2002\u2005\u00a0\u00a0Modified (oldest)"
+      },
+      {
+        "command": "plansAndChats.sortModifiedAsc.checked",
+        "title": "\u2713\u00a0\u00a0Modified (oldest)"
+      },
+      {
+        "command": "plansAndChats.sortNameAsc",
+        "title": "\u200b\u2002\u2005\u00a0\u00a0Name (A-Z)"
+      },
+      {
+        "command": "plansAndChats.sortNameAsc.checked",
+        "title": "\u2713\u00a0\u00a0Name (A-Z)"
+      },
+      {
+        "command": "plansAndChats.sortNameDesc",
+        "title": "\u200b\u2002\u2005\u00a0\u00a0Name (Z-A)"
+      },
+      {
+        "command": "plansAndChats.sortNameDesc.checked",
+        "title": "\u2713\u00a0\u00a0Name (Z-A)"
+      },
+      {
+        "command": "plansAndChats.sortCompletedAsc",
+        "title": "\u200b\u2002\u2005\u00a0\u00a0Incomplete first"
+      },
+      {
+        "command": "plansAndChats.sortCompletedAsc.checked",
+        "title": "\u2713\u00a0\u00a0Incomplete first"
+      },
+      {
+        "command": "plansAndChats.sortCompletedDesc",
+        "title": "\u200b\u2002\u2005\u00a0\u00a0Completed first"
+      },
+      {
+        "command": "plansAndChats.sortCompletedDesc.checked",
+        "title": "\u2713\u00a0\u00a0Completed first"
+      },
+      {
+        "command": "plansAndChats.sortArchivedAsc",
+        "title": "\u200b\u2002\u2005\u00a0\u00a0Active first"
+      },
+      {
+        "command": "plansAndChats.sortArchivedAsc.checked",
+        "title": "\u2713\u00a0\u00a0Active first"
+      },
+      {
+        "command": "plansAndChats.sortArchivedDesc",
+        "title": "\u200b\u2002\u2005\u00a0\u00a0Archived first"
+      },
+      {
+        "command": "plansAndChats.sortArchivedDesc.checked",
+        "title": "\u2713\u00a0\u00a0Archived first"
+      },
+      {
+        "command": "plansAndChats.pin",
+        "title": "Pin"
+      },
+      {
+        "command": "plansAndChats.unpin",
+        "title": "Unpin"
+      },
+      {
+        "command": "plansAndChats.pinnedSortModifiedDesc",
+        "title": "\u200b\u2002\u2005\u00a0\u00a0Modified (newest)"
+      },
+      {
+        "command": "plansAndChats.pinnedSortModifiedDesc.checked",
+        "title": "\u2713\u00a0\u00a0Modified (newest)"
+      },
+      {
+        "command": "plansAndChats.pinnedSortModifiedAsc",
+        "title": "\u200b\u2002\u2005\u00a0\u00a0Modified (oldest)"
+      },
+      {
+        "command": "plansAndChats.pinnedSortModifiedAsc.checked",
+        "title": "\u2713\u00a0\u00a0Modified (oldest)"
+      },
+      {
+        "command": "plansAndChats.pinnedSortNameAsc",
+        "title": "\u200b\u2002\u2005\u00a0\u00a0Name (A-Z)"
+      },
+      {
+        "command": "plansAndChats.pinnedSortNameAsc.checked",
+        "title": "\u2713\u00a0\u00a0Name (A-Z)"
+      },
+      {
+        "command": "plansAndChats.pinnedSortNameDesc",
+        "title": "\u200b\u2002\u2005\u00a0\u00a0Name (Z-A)"
+      },
+      {
+        "command": "plansAndChats.pinnedSortNameDesc.checked",
+        "title": "\u2713\u00a0\u00a0Name (Z-A)"
+      },
+      {
+        "command": "plansAndChats.pinnedSortCompletedAsc",
+        "title": "\u200b\u2002\u2005\u00a0\u00a0Incomplete first"
+      },
+      {
+        "command": "plansAndChats.pinnedSortCompletedAsc.checked",
+        "title": "\u2713\u00a0\u00a0Incomplete first"
+      },
+      {
+        "command": "plansAndChats.pinnedSortCompletedDesc",
+        "title": "\u200b\u2002\u2005\u00a0\u00a0Completed first"
+      },
+      {
+        "command": "plansAndChats.pinnedSortCompletedDesc.checked",
+        "title": "\u2713\u00a0\u00a0Completed first"
+      },
+      {
+        "command": "plansAndChats.pinnedSortArchivedAsc",
+        "title": "\u200b\u2002\u2005\u00a0\u00a0Active first"
+      },
+      {
+        "command": "plansAndChats.pinnedSortArchivedAsc.checked",
+        "title": "\u2713\u00a0\u00a0Active first"
+      },
+      {
+        "command": "plansAndChats.pinnedSortArchivedDesc",
+        "title": "\u200b\u2002\u2005\u00a0\u00a0Archived first"
+      },
+      {
+        "command": "plansAndChats.pinnedSortArchivedDesc.checked",
+        "title": "\u2713\u00a0\u00a0Archived first"
+      }
     ],
     "menus": {
       "commandPalette": [
-        { "command": "plansAndChats.filterCurrent", "when": "false" },
-        { "command": "plansAndChats.filterCurrent.checked", "when": "false" },
-        { "command": "plansAndChats.filterAll", "when": "false" },
-        { "command": "plansAndChats.filterAll.checked", "when": "false" },
-        { "command": "plansAndChats.sortModifiedDesc", "when": "false" },
-        { "command": "plansAndChats.sortModifiedDesc.checked", "when": "false" },
-        { "command": "plansAndChats.sortModifiedAsc", "when": "false" },
-        { "command": "plansAndChats.sortModifiedAsc.checked", "when": "false" },
-        { "command": "plansAndChats.sortNameAsc", "when": "false" },
-        { "command": "plansAndChats.sortNameAsc.checked", "when": "false" },
-        { "command": "plansAndChats.sortNameDesc", "when": "false" },
-        { "command": "plansAndChats.sortNameDesc.checked", "when": "false" },
-        { "command": "plansAndChats.sortCompletedAsc", "when": "false" },
-        { "command": "plansAndChats.sortCompletedAsc.checked", "when": "false" },
-        { "command": "plansAndChats.sortCompletedDesc", "when": "false" },
-        { "command": "plansAndChats.sortCompletedDesc.checked", "when": "false" },
-        { "command": "plansAndChats.sortArchivedAsc", "when": "false" },
-        { "command": "plansAndChats.sortArchivedAsc.checked", "when": "false" },
-        { "command": "plansAndChats.sortArchivedDesc", "when": "false" },
-        { "command": "plansAndChats.sortArchivedDesc.checked", "when": "false" }
-      ],
-      "webview/context": [
-        {
-          "command": "plansAndChats.filterCurrent.checked",
-          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsFilter' && plansAndChatsFilter == 'current'",
-          "group": "filter@1"
-        },
         {
           "command": "plansAndChats.filterCurrent",
-          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsFilter' && plansAndChatsFilter != 'current'",
-          "group": "filter@1"
+          "when": "false"
         },
         {
-          "command": "plansAndChats.filterAll.checked",
-          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsFilter' && plansAndChatsFilter == 'all'",
-          "group": "filter@2"
+          "command": "plansAndChats.filterCurrent.checked",
+          "when": "false"
         },
         {
           "command": "plansAndChats.filterAll",
-          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsFilter' && plansAndChatsFilter != 'all'",
-          "group": "filter@2"
+          "when": "false"
         },
+        {
+          "command": "plansAndChats.filterAll.checked",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.sortModifiedDesc",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.sortModifiedDesc.checked",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.sortModifiedAsc",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.sortModifiedAsc.checked",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.sortNameAsc",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.sortNameAsc.checked",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.sortNameDesc",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.sortNameDesc.checked",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.sortCompletedAsc",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.sortCompletedAsc.checked",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.sortCompletedDesc",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.sortCompletedDesc.checked",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.sortArchivedAsc",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.sortArchivedAsc.checked",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.sortArchivedDesc",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.sortArchivedDesc.checked",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.pin",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.unpin",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.pinnedSortModifiedDesc",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.pinnedSortModifiedDesc.checked",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.pinnedSortModifiedAsc",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.pinnedSortModifiedAsc.checked",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.pinnedSortNameAsc",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.pinnedSortNameAsc.checked",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.pinnedSortNameDesc",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.pinnedSortNameDesc.checked",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.pinnedSortCompletedAsc",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.pinnedSortCompletedAsc.checked",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.pinnedSortCompletedDesc",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.pinnedSortCompletedDesc.checked",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.pinnedSortArchivedAsc",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.pinnedSortArchivedAsc.checked",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.pinnedSortArchivedDesc",
+          "when": "false"
+        },
+        {
+          "command": "plansAndChats.pinnedSortArchivedDesc.checked",
+          "when": "false"
+        }
+      ],
+      "webview/context": [
         {
           "command": "plansAndChats.sortModifiedDesc.checked",
           "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsSort' && plansAndChatsSort == 'modified-desc'",
@@ -191,15 +435,144 @@
           "command": "plansAndChats.sortArchivedDesc",
           "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsSort' && plansAndChatsSortView == 'chats' && plansAndChatsSort != 'archived-desc'",
           "group": "sort@6"
+        },
+        {
+          "command": "plansAndChats.pinnedSortModifiedDesc.checked",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsPinnedSort' && plansAndChatsPinnedSort == 'modified-desc'",
+          "group": "sort@1"
+        },
+        {
+          "command": "plansAndChats.pinnedSortModifiedDesc",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsPinnedSort' && plansAndChatsPinnedSort != 'modified-desc'",
+          "group": "sort@1"
+        },
+        {
+          "command": "plansAndChats.pinnedSortModifiedAsc.checked",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsPinnedSort' && plansAndChatsPinnedSort == 'modified-asc'",
+          "group": "sort@2"
+        },
+        {
+          "command": "plansAndChats.pinnedSortModifiedAsc",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsPinnedSort' && plansAndChatsPinnedSort != 'modified-asc'",
+          "group": "sort@2"
+        },
+        {
+          "command": "plansAndChats.pinnedSortNameAsc.checked",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsPinnedSort' && plansAndChatsPinnedSort == 'name-asc'",
+          "group": "sort@3"
+        },
+        {
+          "command": "plansAndChats.pinnedSortNameAsc",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsPinnedSort' && plansAndChatsPinnedSort != 'name-asc'",
+          "group": "sort@3"
+        },
+        {
+          "command": "plansAndChats.pinnedSortNameDesc.checked",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsPinnedSort' && plansAndChatsPinnedSort == 'name-desc'",
+          "group": "sort@4"
+        },
+        {
+          "command": "plansAndChats.pinnedSortNameDesc",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsPinnedSort' && plansAndChatsPinnedSort != 'name-desc'",
+          "group": "sort@4"
+        },
+        {
+          "command": "plansAndChats.pinnedSortCompletedAsc.checked",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsPinnedSort' && plansAndChatsPinnedSort == 'completed-asc'",
+          "group": "sort@5"
+        },
+        {
+          "command": "plansAndChats.pinnedSortCompletedAsc",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsPinnedSort' && plansAndChatsPinnedSort != 'completed-asc'",
+          "group": "sort@5"
+        },
+        {
+          "command": "plansAndChats.pinnedSortCompletedDesc.checked",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsPinnedSort' && plansAndChatsPinnedSort == 'completed-desc'",
+          "group": "sort@6"
+        },
+        {
+          "command": "plansAndChats.pinnedSortCompletedDesc",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsPinnedSort' && plansAndChatsPinnedSort != 'completed-desc'",
+          "group": "sort@6"
+        },
+        {
+          "command": "plansAndChats.pinnedSortArchivedAsc.checked",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsPinnedSort' && plansAndChatsPinnedSort == 'archived-asc'",
+          "group": "sort@7"
+        },
+        {
+          "command": "plansAndChats.pinnedSortArchivedAsc",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsPinnedSort' && plansAndChatsPinnedSort != 'archived-asc'",
+          "group": "sort@7"
+        },
+        {
+          "command": "plansAndChats.pinnedSortArchivedDesc.checked",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsPinnedSort' && plansAndChatsPinnedSort == 'archived-desc'",
+          "group": "sort@8"
+        },
+        {
+          "command": "plansAndChats.pinnedSortArchivedDesc",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsPinnedSort' && plansAndChatsPinnedSort != 'archived-desc'",
+          "group": "sort@8"
+        },
+        {
+          "command": "plansAndChats.pin",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsItem' && plansAndChatsItemPinned != true",
+          "group": "pin@1"
+        },
+        {
+          "command": "plansAndChats.unpin",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsItem' && plansAndChatsItemPinned == true",
+          "group": "pin@1"
+        }
+      ],
+      "view/title": [
+        {
+          "submenu": "plansAndChats.filterMenu",
+          "when": "view == plansAndChatsView",
+          "group": "navigation"
+        }
+      ],
+      "plansAndChats.filterMenu": [
+        {
+          "command": "plansAndChats.filterCurrent.checked",
+          "when": "plansAndChatsFilter == 'current'",
+          "group": "filter@1"
+        },
+        {
+          "command": "plansAndChats.filterCurrent",
+          "when": "plansAndChatsFilter != 'current'",
+          "group": "filter@1"
+        },
+        {
+          "command": "plansAndChats.filterAll.checked",
+          "when": "plansAndChatsFilter == 'all'",
+          "group": "filter@2"
+        },
+        {
+          "command": "plansAndChats.filterAll",
+          "when": "plansAndChatsFilter != 'all'",
+          "group": "filter@2"
         }
       ]
-    }
+    },
+    "submenus": [
+      {
+        "id": "plansAndChats.filterMenu",
+        "label": "Project filter",
+        "icon": {
+          "light": "media/filter-light.svg",
+          "dark": "media/filter-dark.svg"
+        }
+      }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "test": "npm run compile && node --test out/test/catalog.test.js out/test/db-parse.test.js out/test/filter-sort.test.js out/test/frontmatter.test.js out/test/group.test.js out/test/open.test.js out/test/workspaces.test.js",
+    "test": "npm run compile && node --test out/test/catalog.test.js out/test/db-parse.test.js out/test/filter-sort.test.js out/test/frontmatter.test.js out/test/group.test.js out/test/open.test.js out/test/workspaces.test.js out/test/pins.test.js",
     "package": "vsce package"
   },
   "devDependencies": {

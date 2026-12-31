@@ -3,6 +3,8 @@ export type SortField = 'name' | 'modified' | 'completed' | 'archived';
 export type SortDirection = 'asc' | 'desc';
 export type FilterMode = 'current' | 'all';
 export type GroupMode = 'flat' | 'projects' | 'all';
+export type PinKind = 'plan' | 'chat';
+export type PinnedLayoutMode = 'auto' | 'manual';
 
 export interface ProjectRef {
     id: string;
@@ -91,6 +93,26 @@ export interface UiState {
     searchContent: boolean;
     matchCase: boolean;
     matchWholeWord: boolean;
+}
+
+export interface PinnedItem {
+    kind: PinKind;
+    id: string;
+}
+
+export interface PinnedUiState {
+    filterMode: FilterMode;
+    sortField: SortField;
+    sortDirection: SortDirection;
+    search: string;
+    searchContent: boolean;
+    matchCase: boolean;
+    matchWholeWord: boolean;
+}
+
+export interface PinnedLayout {
+    mode: PinnedLayoutMode;
+    height: number;
 }
 
 export interface UriLike {

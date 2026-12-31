@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Plans and chats can be pinned from the row More Actions menu. Nested rows can be pinned as well.
+- Pinned items appear in a Pinned panel above the Plans and Chats list. The panel is hidden until at least one item is pinned.
+- The Pinned panel lists plans and chats together, with project group headers and its own sort. It has no search box.
+- The project filter icon is in the Plans and Chats view header and applies to both the Pinned panel and the main list. The filter and sort lists open as the editor context menu. The active choice shows a check icon, and the other choices keep the same label alignment.
+- A splitter bar with a center handle between the Pinned panel and the main list can be dragged. Automatic height grows with the pinned items, up to half of the full panel height. A manual height is remembered globally. Double-clicking the splitter restores automatic sizing.
 - The search box placeholder is Filter by title. A gray clear icon appears while the box has text.
 - A content toggle beside the search box also searches plan text and chat message text. Title matches appear immediately, and content matches are added while a progress indicator is shown inside the search box.
 - Match Case and Match Whole Word toggles sit beside the content search toggle. An active toggle is green.

@@ -23,6 +23,13 @@ This extension only reads local Grok Build data. It does not upload chats or pla
 - Plan icons that show whether a plan is still in progress or completed
 - Colored icons: blue for chats, gray for archived chats, orange for open plans, and green for completed plans
 - Archived chat names are gray and struck through
+- Pin plans and chats from the row More Actions menu
+- A Pinned panel above the Plans and Chats list, shown only while at least one item is pinned
+- The Pinned panel lists plans and chats together, with the same project groups and its own sort
+- The project filter icon in the Plans and Chats view header applies to both the Pinned panel and the main list
+- A draggable splitter bar with a center handle between the Pinned panel and the main list
+- Automatic Pinned panel height that grows with the pinned items, up to half of the full panel height
+- A manually resized Pinned panel height that is remembered globally; double-clicking the splitter restores automatic sizing
 
 ## Installation
 
@@ -40,9 +47,10 @@ grok-build --install-extension plans-and-chats-1.0.0.vsix
 
 1. Click the **Plans and Chats** icon in the Activity Bar.
 2. The header title shows **Plans** or **Chats**. Use the toggle icon to switch to the other view.
-3. Open the project filter and sort lists from their header icons. These open the editor context menu. Right-clicking elsewhere in the panel does not open a menu.
+3. Open the project filter from the folder icon in the Plans and Chats view header. The same filter applies to the Pinned panel and the Plans or Chats list. Open a sort list from the sort icon in the corresponding panel header. These open the editor context menu. The active choice is marked with a check icon. Right-clicking elsewhere in the panel does not open a menu.
 4. Type in the **Filter by title** box at the bottom of the panel. Turn on the content icon to also search plan text and chat message text. Title matches appear immediately; content matches are added while the search is running.
 5. Click a plan to open the `.plan.md` file in a new tab. Click a chat to reopen the conversation in a new tab. If that plan or chat is already open, the existing tab is focused. If no chat tab with content is open, the selected chat opens without an extra empty New Agent tab. A chat tab with typed request text stays open.
+6. Hover a plan or chat row and click the three-dot icon after the date. Choose **Pin** to add it to the Pinned panel, or **Unpin** to remove it. Nested rows can be pinned as well. The Pinned panel has its own sort and keeps the project group headers. Drag the splitter to resize the Pinned panel. Double-click the splitter to restore automatic height.
 
 By default the list is scoped to the open project or workspace. The filter label is the project or workspace name. The global **All projects** filter is never the default. A single open project appears as its own group. In a multi-root workspace, the workspace group contains its own items and the member projects as indented groups.
 
@@ -53,7 +61,7 @@ By default the list is scoped to the open project or workspace. The filter label
 
 ## Extension Settings
 
-This extension does not contribute settings. View, filter, search, content search, match case, match whole word, and each view's sort order are remembered per workspace.
+This extension does not contribute settings. View, filter, search, content search, match case, match whole word, each view's sort order, pinned items, and the Pinned panel sort order are remembered per workspace. The Pinned panel height and whether it uses automatic or manual sizing are remembered globally.
 
 ## Release Notes
 
