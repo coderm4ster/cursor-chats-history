@@ -1,7 +1,8 @@
 export type ViewMode = 'plans' | 'chats';
 export type SortField = 'name' | 'modified' | 'completed' | 'archived';
 export type SortDirection = 'asc' | 'desc';
-export type FilterMode = 'current' | 'workspace' | 'all';
+export type FilterMode = 'current' | 'all';
+export type GroupMode = 'flat' | 'projects' | 'all';
 
 export interface ProjectRef {
     id: string;
@@ -17,6 +18,8 @@ export interface ChatRecord {
     projectId?: string;
     projectLabel?: string;
     projectUri?: string;
+    workspaceId?: string;
+    workspaceLabel?: string;
 }
 
 export interface PlanRecord {
@@ -28,6 +31,8 @@ export interface PlanRecord {
     projectId?: string;
     projectLabel?: string;
     projectUri?: string;
+    workspaceId?: string;
+    workspaceLabel?: string;
     chatIds: string[];
 }
 
@@ -57,6 +62,8 @@ export interface TreeRoot {
     uri?: string;
     projectId?: string;
     projectLabel?: string;
+    workspaceId?: string;
+    workspaceLabel?: string;
     children: TreeChild[];
 }
 
@@ -64,14 +71,15 @@ export interface ProjectGroup {
     id: string;
     label: string;
     remote: boolean;
+    workspace?: boolean;
     modifiedAt: number;
     roots: TreeRoot[];
+    groups?: ProjectGroup[];
 }
 
 export interface UiState {
     view: ViewMode;
     filterMode: FilterMode;
-    selectedProjectIds: string[];
     sortField: SortField;
     sortDirection: SortDirection;
     plansSortField: SortField;
@@ -105,6 +113,7 @@ export interface ComposerHeaderRow {
     name: string;
     isDraft: boolean;
     workspaceIdentifier?: WorkspaceIdentifier;
+    trackedRepoPaths?: string[];
 }
 
 export interface PlanRegistryEntry {
@@ -124,10 +133,27 @@ export interface OfsPlanLink {
     planUri: string;
 }
 
+export interface OfsFileLink {
+    composerId: string;
+    fileUri: string;
+}
+
 export interface WorkspaceManifest {
     id: string;
     uri: string;
     kind: 'folder' | 'workspace';
+}
+
+export interface WorkspaceFolderMember {
+    uri: string;
+    label: string;
+}
+
+export interface WorkspaceMembership {
+    workspaceId: string;
+    label: string;
+    uri: string;
+    folders: ProjectRef[];
 }
 
 export interface PlanFileRecord {
@@ -143,5 +169,6 @@ export interface EditorSnapshot {
     headers: ComposerHeaderRow[];
     planRegistry: Record<string, PlanRegistryEntry>;
     ofsPlanLinks: OfsPlanLink[];
+    ofsFileLinks: OfsFileLink[];
     manifests: WorkspaceManifest[];
 }

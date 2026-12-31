@@ -1,10 +1,12 @@
 import * as fs from 'fs';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { HISTORY_VIEW_TEMPLATE } from '../html/historyViewTemplate';
 import { readEditorSnapshot } from '../editor/db';
 import { openEditorChat } from '../editor/open';
 import { collectPlanFiles } from '../editor/plans';
 import { getGlobalDbPath, getGlobalPlansDir, getGlobalStorageDir } from '../editor/paths';
+import { readWorkspaceFolders } from '../editor/workspaces';
 import { buildCatalog, buildTree } from '../model/catalog';
 import {
     filterCatalog,
@@ -12,16 +14,30 @@ import {
     resolveFilterContext,
     searchRoots,
 } from '../model/filter';
-import { groupRootsByProject } from '../model/group';
-import { normalizeProjectKey, projectLabelFromUri } from '../model/project';
+import { groupRootsForAllProjects, groupRootsForOpenWorkspace } from '../model/group';
+import {
+    isWorkspaceFileUri,
+    normalizeProjectKey,
+    projectLabelFromUri,
+    resolveChatProject,
+    toResolved,
+} from '../model/project';
 import { sortRoots } from '../model/sort';
-import { Catalog, ProjectRef, UiState } from '../model/types';
+import {
+    Catalog,
+    EditorSnapshot,
+    GroupMode,
+    ProjectRef,
+    UiState,
+    WorkspaceMembership,
+} from '../model/types';
 
 const STATE_KEY = 'plansAndChats.ui';
 
 export class HistoryViewProvider implements vscode.WebviewViewProvider {
     private view: vscode.WebviewView | undefined;
     private catalog: Catalog = { plans: [], chats: [], projects: [] };
+    private memberships: WorkspaceMembership[] = [];
     private ui: UiState;
     private error = '';
     private refreshTimer: NodeJS.Timeout | undefined;
@@ -30,6 +46,16 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
 
     constructor(private readonly context: vscode.ExtensionContext) {
         this.ui = this.readState();
+        this.context.subscriptions.push(
+            vscode.workspace.onDidChangeWorkspaceFolders(() => {
+                if (!this.view?.visible) {
+                    return;
+                }
+                this.stopWatching();
+                this.startWatching();
+                this.scheduleRefresh();
+            }),
+        );
     }
 
     resolveWebviewView(
@@ -67,10 +93,17 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
         try {
             const snapshot = await readEditorSnapshot();
             const planFiles = await collectPlanFiles(snapshot.planRegistry);
-            this.catalog = buildCatalog({ ...snapshot, planFiles, globalPlansDir: getGlobalPlansDir() });
+            this.memberships = await this.loadMemberships(snapshot);
+            this.catalog = buildCatalog({
+                ...snapshot,
+                planFiles,
+                globalPlansDir: getGlobalPlansDir(),
+                workspaceMemberships: this.memberships,
+            });
             this.error = '';
         } catch (error) {
             this.catalog = { plans: [], chats: [], projects: [] };
+            this.memberships = [];
             this.error = error instanceof Error ? error.message : String(error);
         }
         this.postHydrate();
@@ -97,26 +130,29 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
             return;
         }
         const context = this.currentFilterContext();
-        if (this.ui.filterMode === 'workspace' && this.ui.selectedProjectIds.length === 0) {
-            this.ui.selectedProjectIds = [...context.workspaceProjectIds];
-        }
         const filtered = filterCatalog(this.catalog, this.ui, context);
         const roots = searchRoots(
             sortRoots(buildTree(filtered, this.ui.view), this.ui.sortField, this.ui.sortDirection),
             this.ui.search,
         );
-        const groupByProject = this.ui.filterMode === 'all'
-            || (vscode.workspace.workspaceFolders?.length ?? 0) > 1;
-        const groups = groupByProject
-            ? groupRootsByProject(roots, this.ui.sortField, this.ui.sortDirection)
-            : [];
+        const groupMode = this.currentGroupMode();
+        const groups = groupMode === 'all'
+            ? groupRootsForAllProjects(roots, this.ui.sortField, this.ui.sortDirection, this.memberships)
+            : groupMode === 'projects'
+                ? groupRootsForOpenWorkspace(
+                    roots,
+                    this.ui.sortField,
+                    this.ui.sortDirection,
+                    this.currentMembership(),
+                )
+                : [];
         void this.view.webview.postMessage({
             type: 'hydrate',
             state: this.ui,
             roots,
             groups,
-            groupByProject,
-            workspaceProjects: this.workspaceProjects(),
+            groupMode,
+            scopeLabel: this.scopeLabel(),
             error: this.error,
         });
     }
@@ -155,6 +191,40 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
         return resolveFilterContext(folders, workspaceFile);
     }
 
+    private currentGroupMode(): GroupMode {
+        if (this.ui.filterMode === 'all') {
+            return 'all';
+        }
+        return (vscode.workspace.workspaceFolders?.length ?? 0) > 0 ? 'projects' : 'flat';
+    }
+
+    private currentMembership(): WorkspaceMembership {
+        const folders = this.workspaceProjects();
+        const workspaceFile = vscode.workspace.workspaceFile?.toString();
+        const workspaceId = workspaceFile
+            ? normalizeProjectKey(workspaceFile)
+            : folders[0]?.id || '';
+        return {
+            workspaceId,
+            label: this.scopeLabel(),
+            uri: workspaceFile || folders[0]?.uri || '',
+            folders,
+        };
+    }
+
+    private scopeLabel(): string {
+        const folders = vscode.workspace.workspaceFolders ?? [];
+        const workspaceFile = vscode.workspace.workspaceFile?.toString();
+        if (!folders.length) {
+            return 'Current project';
+        }
+        if (workspaceFile && (folders.length > 1 || isWorkspaceFileUri(workspaceFile))) {
+            return projectLabelFromUri(workspaceFile);
+        }
+        const folder = folders[0];
+        return folder?.name || (folder ? projectLabelFromUri(folder.uri.toString()) : 'Current project');
+    }
+
     private workspaceProjects(): ProjectRef[] {
         return (vscode.workspace.workspaceFolders ?? []).map(folder => {
             const uri = folder.uri.toString();
@@ -164,6 +234,59 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
                 uri,
             };
         });
+    }
+
+    private async loadMemberships(snapshot: EditorSnapshot): Promise<WorkspaceMembership[]> {
+        const uris = new Map<string, string>();
+        for (const manifest of snapshot.manifests) {
+            if (manifest.kind === 'workspace') {
+                const resolved = toResolved(manifest.uri);
+                uris.set(resolved.id, manifest.uri);
+            }
+        }
+        for (const header of snapshot.headers) {
+            const project = resolveChatProject(header.workspaceIdentifier, header.workspaceId, snapshot.manifests);
+            if (!project) {
+                continue;
+            }
+            const manifest = snapshot.manifests.find(item => item.id === (header.workspaceIdentifier?.id || header.workspaceId));
+            if (manifest?.kind === 'workspace' || isWorkspaceFileUri(project.uri)) {
+                uris.set(project.id, project.uri);
+            }
+        }
+
+        const openFile = vscode.workspace.workspaceFile?.toString();
+        const openId = openFile ? normalizeProjectKey(openFile) : undefined;
+        if (openFile && openId) {
+            uris.set(openId, openFile);
+        }
+
+        const memberships: WorkspaceMembership[] = [];
+        for (const [workspaceId, uri] of uris) {
+            const folders = openId && workspaceId === openId
+                ? this.workspaceProjects()
+                : (await readWorkspaceFolders(uri, remoteUri => this.readRemoteWorkspace(remoteUri))).map(folder => ({
+                    id: normalizeProjectKey(folder.uri),
+                    label: folder.label,
+                    uri: folder.uri,
+                }));
+            memberships.push({
+                workspaceId,
+                label: projectLabelFromUri(uri),
+                uri,
+                folders,
+            });
+        }
+        return memberships;
+    }
+
+    private async readRemoteWorkspace(uri: string): Promise<string | undefined> {
+        try {
+            const bytes = await vscode.workspace.fs.readFile(vscode.Uri.parse(uri));
+            return Buffer.from(bytes).toString('utf8');
+        } catch {
+            return undefined;
+        }
     }
 
     private readState(): UiState {
@@ -197,10 +320,32 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
             this.watchers.push(workspaceWatcher);
         }
 
+        this.watchOpenWorkspaceFile();
         this.watchDbFile(getGlobalDbPath());
         this.watchDbFile(`${getGlobalDbPath()}-wal`);
         this.watchDirectory(getGlobalStorageDir());
         this.watchDirectory(getGlobalPlansDir());
+    }
+
+    private watchOpenWorkspaceFile(): void {
+        const workspaceFile = vscode.workspace.workspaceFile;
+        if (!workspaceFile) {
+            return;
+        }
+        if (workspaceFile.scheme === 'file') {
+            this.watchDbFile(workspaceFile.fsPath);
+            return;
+        }
+        const watcher = vscode.workspace.createFileSystemWatcher(
+            new vscode.RelativePattern(
+                vscode.Uri.joinPath(workspaceFile, '..'),
+                path.posix.basename(workspaceFile.path),
+            ),
+        );
+        watcher.onDidChange(() => this.scheduleRefresh());
+        watcher.onDidCreate(() => this.scheduleRefresh());
+        watcher.onDidDelete(() => this.scheduleRefresh());
+        this.watchers.push(watcher);
     }
 
     private watchDbFile(filePath: string): void {

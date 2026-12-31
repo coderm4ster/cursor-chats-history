@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import * as path from 'path';
 import { describe, it } from 'node:test';
-import { parseOfsPlanKey } from '../editor/db';
+import { parseOfsContentKey, parseOfsPlanKey } from '../editor/db';
 import { getEditorUserDataDir, getGlobalPlansDir } from '../editor/paths';
 
 describe('sqlite helpers', () => {
@@ -14,6 +14,17 @@ describe('sqlite helpers', () => {
             planUri: 'file:///c%3A/Users/me/.cursor/plans/demo_abcd1234.plan.md',
         });
         assert.equal(parseOfsPlanKey('ofsContent:abc:file:///tmp/readme.md'), undefined);
+    });
+
+    it('parses ofsContent file keys that are not plans', () => {
+        const parsed = parseOfsContentKey(
+            'ofsContent:bf059c8d-9c4f-48ef-ba88-1bbe1124b5be:file:///c%3A/Projects/Defold/Blocks%20Editor/main/scripts/gui.script',
+        );
+        assert.deepEqual(parsed, {
+            composerId: 'bf059c8d-9c4f-48ef-ba88-1bbe1124b5be',
+            fileUri: 'file:///c%3A/Projects/Defold/Blocks%20Editor/main/scripts/gui.script',
+        });
+        assert.equal(parseOfsContentKey('composerData:abc'), undefined);
     });
 
     it('resolves Cursor user data paths', () => {

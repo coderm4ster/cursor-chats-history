@@ -390,3 +390,176 @@ describe('archived chats', () => {
         assert.equal(buildTree(catalog, 'plans').find(root => root.id === 'plan-archived')?.archived, undefined);
     });
 });
+
+describe('workspace member assignment', () => {
+    const membership = {
+        workspaceId: 'file:c:/projects/defold/creativebuildingblocks.code-workspace',
+        label: 'CreativeBuildingBlocks',
+        uri: 'file:///c:/Projects/Defold/CreativeBuildingBlocks.code-workspace',
+        folders: [
+            {
+                id: 'file:c:/projects/defold/creativebuildingblocks',
+                label: 'CreativeBuildingBlocks',
+                uri: 'file:///c:/Projects/Defold/CreativeBuildingBlocks',
+            },
+            {
+                id: 'file:c:/projects/defold/blocks editor',
+                label: 'Blocks Editor',
+                uri: 'file:///c:/Projects/Defold/Blocks Editor',
+            },
+        ],
+    };
+
+    const workspaceHeader = (
+        partial: Partial<ComposerHeaderRow> & { composerId: string; name: string },
+    ): ComposerHeaderRow => header({
+        workspaceIdentifier: {
+            configPath: { external: membership.uri },
+        },
+        ...partial,
+    });
+
+    it('assigns a workspace chat to the single matching member folder', () => {
+        const catalog = buildCatalog({
+            headers: [
+                workspaceHeader({
+                    composerId: 'game-chat',
+                    name: 'Game chat',
+                    trackedRepoPaths: ['c:\\Projects\\Defold\\CreativeBuildingBlocks'],
+                }),
+                workspaceHeader({
+                    composerId: 'editor-chat',
+                    name: 'Editor chat',
+                }),
+            ],
+            planRegistry: {},
+            ofsPlanLinks: [],
+            ofsFileLinks: [{
+                composerId: 'editor-chat',
+                fileUri: 'file:///c:/Projects/Defold/Blocks%20Editor/modules/editor.lua',
+            }],
+            manifests: [],
+            planFiles: [],
+            globalPlansDir: 'c:/Users/me/.cursor/plans',
+            workspaceMemberships: [membership],
+            platform: 'win32',
+        });
+
+        const byId = Object.fromEntries(catalog.chats.map(chat => [chat.id, chat]));
+        assert.equal(byId['game-chat']?.projectId, 'file:c:/projects/defold/creativebuildingblocks');
+        assert.equal(byId['game-chat']?.workspaceId, membership.workspaceId);
+        assert.equal(byId['editor-chat']?.projectId, 'file:c:/projects/defold/blocks editor');
+        assert.equal(byId['editor-chat']?.projectLabel, 'Blocks Editor');
+    });
+
+    it('keeps a workspace chat on the workspace when it matches zero or several folders', () => {
+        const catalog = buildCatalog({
+            headers: [
+                workspaceHeader({
+                    composerId: 'unknown-chat',
+                    name: 'Unknown chat',
+                }),
+                workspaceHeader({
+                    composerId: 'both-chat',
+                    name: 'Both chat',
+                    trackedRepoPaths: [
+                        'c:\\Projects\\Defold\\CreativeBuildingBlocks',
+                        'c:\\Projects\\Defold\\Blocks Editor',
+                    ],
+                }),
+            ],
+            planRegistry: {},
+            ofsPlanLinks: [],
+            manifests: [],
+            planFiles: [],
+            globalPlansDir: 'c:/Users/me/.cursor/plans',
+            workspaceMemberships: [membership],
+            platform: 'win32',
+        });
+
+        const byId = Object.fromEntries(catalog.chats.map(chat => [chat.id, chat]));
+        assert.equal(byId['unknown-chat']?.projectId, membership.workspaceId);
+        assert.equal(byId['unknown-chat']?.workspaceId, membership.workspaceId);
+        assert.equal(byId['both-chat']?.projectId, membership.workspaceId);
+        assert.equal(byId['both-chat']?.workspaceLabel, 'CreativeBuildingBlocks');
+    });
+
+    it('assigns a workspace plan from its path or from the creating chat', () => {
+        const catalog = buildCatalog({
+            headers: [
+                workspaceHeader({
+                    composerId: 'game-chat',
+                    name: 'Game chat',
+                    trackedRepoPaths: ['c:\\Projects\\Defold\\CreativeBuildingBlocks'],
+                }),
+            ],
+            planRegistry: {
+                'path-plan': {
+                    id: 'path-plan',
+                    name: 'Path plan',
+                    uri: { external: 'file:///c:/Projects/Defold/Blocks Editor/.cursor/plans/path-plan.plan.md' },
+                    createdBy: 'game-chat',
+                    lastUpdatedAt: 20,
+                },
+                'chat-plan': {
+                    id: 'chat-plan',
+                    name: 'Chat plan',
+                    uri: { external: 'file:///c:/Users/me/.cursor/plans/chat-plan.plan.md' },
+                    createdBy: 'game-chat',
+                    lastUpdatedAt: 10,
+                },
+            },
+            ofsPlanLinks: [],
+            manifests: [],
+            planFiles: [
+                {
+                    id: 'path-plan',
+                    title: 'Path plan',
+                    uri: 'file:///c:/Projects/Defold/Blocks Editor/.cursor/plans/path-plan.plan.md',
+                    modifiedAt: 20,
+                    completed: false,
+                },
+                {
+                    id: 'chat-plan',
+                    title: 'Chat plan',
+                    uri: 'file:///c:/Users/me/.cursor/plans/chat-plan.plan.md',
+                    modifiedAt: 10,
+                    completed: false,
+                },
+            ],
+            globalPlansDir: 'c:/Users/me/.cursor/plans',
+            workspaceMemberships: [membership],
+            platform: 'win32',
+        });
+
+        const byId = Object.fromEntries(catalog.plans.map(plan => [plan.id, plan]));
+        assert.equal(byId['path-plan']?.projectId, 'file:c:/projects/defold/blocks editor');
+        assert.equal(byId['path-plan']?.workspaceId, membership.workspaceId);
+        assert.equal(byId['chat-plan']?.projectId, 'file:c:/projects/defold/creativebuildingblocks');
+        assert.equal(byId['chat-plan']?.workspaceId, membership.workspaceId);
+    });
+
+    it('does not mark a standalone folder chat as a workspace item', () => {
+        const catalog = buildCatalog({
+            headers: [
+                header({
+                    composerId: 'folder-chat',
+                    name: 'Folder chat',
+                    workspaceIdentifier: {
+                        uri: { external: 'file:///c:/Projects/Defold/CreativeBuildingBlocks' },
+                    },
+                }),
+            ],
+            planRegistry: {},
+            ofsPlanLinks: [],
+            manifests: [],
+            planFiles: [],
+            globalPlansDir: 'c:/Users/me/.cursor/plans',
+            workspaceMemberships: [membership],
+            platform: 'win32',
+        });
+
+        assert.equal(catalog.chats[0]?.projectId, 'file:c:/projects/defold/creativebuildingblocks');
+        assert.equal(catalog.chats[0]?.workspaceId, undefined);
+    });
+});

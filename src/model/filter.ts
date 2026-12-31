@@ -8,11 +8,10 @@ export interface FilterContext {
     workspaceFileId?: string;
 }
 
-export function defaultUiState(workspaceFolderCount: number): UiState {
+export function defaultUiState(_workspaceFolderCount = 0): UiState {
     return {
         view: 'plans',
-        filterMode: workspaceFolderCount > 1 ? 'workspace' : 'current',
-        selectedProjectIds: [],
+        filterMode: 'current',
         sortField: 'modified',
         sortDirection: 'desc',
         plansSortField: 'modified',
@@ -30,9 +29,6 @@ export function normalizeUiState(
     const defaults = defaultUiState(workspaceFolderCount);
     const source = value ?? {};
     const view = source.view === 'chats' ? 'chats' : 'plans';
-    const selected = Array.isArray(source.selectedProjectIds)
-        ? source.selectedProjectIds.filter((item): item is string => typeof item === 'string')
-        : defaults.selectedProjectIds;
     const legacyField = parseSortField(source.sortField);
     const legacyDirection = parseSortDirection(source.sortDirection);
     const hasPlansSort = source.plansSortField !== undefined || source.plansSortDirection !== undefined;
@@ -75,7 +71,6 @@ export function normalizeUiState(
     return {
         view,
         filterMode: parseFilterMode(source.filterMode ?? defaults.filterMode),
-        selectedProjectIds: selected,
         sortField: view === 'chats' ? chatsSortField : plansSortField,
         sortDirection: view === 'chats' ? chatsSortDirection : plansSortDirection,
         plansSortField,
@@ -103,9 +98,6 @@ export function allowedProjectIds(state: UiState, context: FilterContext): strin
     if (state.filterMode === 'all') {
         return undefined;
     }
-    if (state.filterMode === 'workspace') {
-        return state.selectedProjectIds.length > 0 ? state.selectedProjectIds : context.workspaceProjectIds;
-    }
     return context.currentProjectIds;
 }
 
@@ -113,24 +105,25 @@ export function matchesProjectFilter(
     projectId: string | undefined,
     state: UiState,
     context: FilterContext,
+    workspaceId?: string,
 ): boolean {
     const allowed = allowedProjectIds(state, context);
     if (!allowed) {
         return true;
     }
-    if (!projectId) {
-        return false;
-    }
-    if (allowed.includes(projectId)) {
+    if (projectId && allowed.includes(projectId)) {
         return true;
     }
-    return Boolean(context.workspaceFileId && projectId === context.workspaceFileId);
+    if (context.workspaceFileId && projectId === context.workspaceFileId) {
+        return true;
+    }
+    return Boolean(context.workspaceFileId && workspaceId === context.workspaceFileId);
 }
 
 export function filterCatalog(catalog: Catalog, state: UiState, context: FilterContext): Catalog {
     return {
-        plans: catalog.plans.filter(plan => matchesProjectFilter(plan.projectId, state, context)),
-        chats: catalog.chats.filter(chat => matchesProjectFilter(chat.projectId, state, context)),
+        plans: catalog.plans.filter(plan => matchesProjectFilter(plan.projectId, state, context, plan.workspaceId)),
+        chats: catalog.chats.filter(chat => matchesProjectFilter(chat.projectId, state, context, chat.workspaceId)),
         projects: catalog.projects,
     };
 }
@@ -144,5 +137,5 @@ export function searchRoots(roots: TreeRoot[], query: string): TreeRoot[] {
 }
 
 export function parseFilterMode(value: unknown): FilterMode {
-    return value === 'workspace' || value === 'all' || value === 'current' ? value : 'current';
+    return value === 'all' ? 'all' : 'current';
 }

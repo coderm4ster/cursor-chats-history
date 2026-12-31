@@ -107,6 +107,31 @@ export function toResolved(uri: string, platform: NodeJS.Platform = process.plat
     };
 }
 
+export function isWorkspaceFileUri(uri: string): boolean {
+    const normalized = uri.replace(/\\/g, '/').toLowerCase();
+    return normalized.endsWith('.code-workspace') || normalized.endsWith('/workspace.json');
+}
+
+export function matchMemberFolder(
+    pathOrUri: string,
+    folders: ProjectRef[],
+    platform: NodeJS.Platform = process.platform,
+): ProjectRef | undefined {
+    const key = normalizeProjectKey(memberMatchInput(pathOrUri), platform);
+    if (!key) {
+        return undefined;
+    }
+    let best: ProjectRef | undefined;
+    for (const folder of folders) {
+        if (key === folder.id || key.startsWith(`${folder.id}/`)) {
+            if (!best || folder.id.length > best.id.length) {
+                best = folder;
+            }
+        }
+    }
+    return best;
+}
+
 export function collectProjects(projects: Array<ResolvedProject | undefined>): ProjectRef[] {
     const byId = new Map<string, ProjectRef>();
     for (const project of projects) {
@@ -183,6 +208,14 @@ export function workspaceRootFromPlanUri(uri: string): string | undefined {
         return looksLikeUri(uri) ? uri.slice(0, uri.toLowerCase().lastIndexOf('/.cursor/plans/')) : root;
     }
     return root;
+}
+
+function memberMatchInput(pathOrUri: string): string {
+    const trimmed = pathOrUri.trim();
+    if (/^[A-Za-z]:[\\/]/.test(trimmed) || trimmed.startsWith('\\\\') || (trimmed.startsWith('/') && !trimmed.startsWith('//'))) {
+        return pathToFileURL(trimmed).toString();
+    }
+    return trimmed;
 }
 
 function looksLikeUri(value: string): boolean {

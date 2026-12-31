@@ -5,6 +5,7 @@ import {
     defaultUiState,
     filterCatalog,
     normalizeUiState,
+    parseFilterMode,
     resolveFilterContext,
     searchRoots,
 } from '../model/filter';
@@ -69,7 +70,7 @@ describe('filter defaults and project scope', () => {
         const single = defaultUiState(1);
         const multi = defaultUiState(2);
         assert.equal(single.filterMode, 'current');
-        assert.equal(multi.filterMode, 'workspace');
+        assert.equal(multi.filterMode, 'current');
         assert.notEqual(single.filterMode, 'all');
         assert.notEqual(multi.filterMode, 'all');
         assert.equal(single.sortField, 'modified');
@@ -114,6 +115,63 @@ describe('filter defaults and project scope', () => {
         const all = filterCatalog(catalog, { ...defaultUiState(1), filterMode: 'all' }, context);
         assert.equal(all.chats.length, 3);
         assert.ok(all.chats.some(chat => chat.id === 'chat-unknown'));
+    });
+
+    it('migrates a stored workspace filter onto the current scope', () => {
+        const state = normalizeUiState({ filterMode: 'workspace', selectedProjectIds: ['alpha'] }, 2);
+        assert.equal(state.filterMode, 'current');
+        assert.equal(parseFilterMode('workspace'), 'current');
+        assert.equal(parseFilterMode('all'), 'all');
+        assert.equal('selectedProjectIds' in state, false);
+    });
+
+    it('keeps workspace-file items in the current multi-folder scope', () => {
+        const catalog = buildCatalog({
+            headers: [
+                {
+                    composerId: 'workspace-chat',
+                    workspaceId: 'ws',
+                    createdAt: 1,
+                    lastUpdatedAt: 20,
+                    isArchived: 0,
+                    isSubagent: 0,
+                    name: 'Workspace chat',
+                    isDraft: false,
+                    workspaceIdentifier: {
+                        configPath: { external: 'file:///c:/Projects/Defold/CreativeBuildingBlocks.code-workspace' },
+                    },
+                },
+                {
+                    composerId: 'folder-chat',
+                    workspaceId: 'folder',
+                    createdAt: 1,
+                    lastUpdatedAt: 10,
+                    isArchived: 0,
+                    isSubagent: 0,
+                    name: 'Folder chat',
+                    isDraft: false,
+                    workspaceIdentifier: {
+                        uri: { external: 'file:///c:/Projects/Defold/CreativeBuildingBlocks' },
+                    },
+                },
+            ],
+            planRegistry: {},
+            ofsPlanLinks: [],
+            manifests: [],
+            planFiles: [],
+            globalPlansDir: 'c:/Users/me/.cursor/plans',
+            platform: 'win32',
+        });
+        const context = resolveFilterContext(
+            [
+                'file:///c:/Projects/Defold/CreativeBuildingBlocks',
+                'file:///c:/Projects/Defold/Blocks Editor',
+            ],
+            'file:///c:/Projects/Defold/CreativeBuildingBlocks.code-workspace',
+            'win32',
+        );
+        const current = filterCatalog(catalog, { ...defaultUiState(2), filterMode: 'current' }, context);
+        assert.deepEqual(current.chats.map(chat => chat.id).sort(), ['folder-chat', 'workspace-chat']);
     });
 
     it('searches only root titles and keeps children of matching roots', () => {

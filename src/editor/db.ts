@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import {
     ComposerHeaderRow,
     EditorSnapshot,
+    OfsFileLink,
     OfsPlanLink,
     PlanRegistryEntry,
     UriLike,
@@ -37,7 +38,7 @@ function readDatabase(dbPath: string): Omit<EditorSnapshot, 'manifests'> {
         return {
             headers: readComposerHeaders(db),
             planRegistry: readPlanRegistry(db),
-            ofsPlanLinks: readOfsPlanLinks(db),
+            ...readOfsLinks(db),
         };
     } finally {
         db.close();
@@ -62,6 +63,7 @@ function readComposerHeaders(db: DatabaseSync): ComposerHeaderRow[] {
             name: typeof value?.name === 'string' ? value.name : '',
             isDraft: value?.isDraft === true,
             workspaceIdentifier: parseWorkspaceIdentifier(value?.workspaceIdentifier),
+            trackedRepoPaths: parseTrackedRepoPaths(value?.trackedGitRepos),
         });
     }
     return headers;
@@ -100,23 +102,29 @@ function readPlanRegistry(db: DatabaseSync): Record<string, PlanRegistryEntry> {
     return registry;
 }
 
-function readOfsPlanLinks(db: DatabaseSync): OfsPlanLink[] {
+function readOfsLinks(db: DatabaseSync): { ofsPlanLinks: OfsPlanLink[]; ofsFileLinks: OfsFileLink[] } {
     const rows = db.prepare(
-        "SELECT key FROM cursorDiskKV WHERE key LIKE 'ofsContent:%' AND key LIKE '%.plan.md'",
+        "SELECT key FROM cursorDiskKV WHERE key LIKE 'ofsContent:%'",
     ).all() as Array<{ key?: unknown }>;
 
-    const links: OfsPlanLink[] = [];
+    const ofsPlanLinks: OfsPlanLink[] = [];
+    const ofsFileLinks: OfsFileLink[] = [];
     for (const row of rows) {
-        const parsed = parseOfsPlanKey(asText(row.key));
-        if (parsed) {
-            links.push(parsed);
+        const key = asText(row.key);
+        const file = parseOfsContentKey(key);
+        if (file) {
+            ofsFileLinks.push(file);
+        }
+        const plan = parseOfsPlanKey(key);
+        if (plan) {
+            ofsPlanLinks.push(plan);
         }
     }
-    return links;
+    return { ofsPlanLinks, ofsFileLinks };
 }
 
-export function parseOfsPlanKey(key: string): OfsPlanLink | undefined {
-    if (!key.startsWith('ofsContent:') || !key.toLowerCase().endsWith('.plan.md')) {
+export function parseOfsContentKey(key: string): OfsFileLink | undefined {
+    if (!key.startsWith('ofsContent:')) {
         return undefined;
     }
     const rest = key.slice('ofsContent:'.length);
@@ -125,11 +133,19 @@ export function parseOfsPlanKey(key: string): OfsPlanLink | undefined {
         return undefined;
     }
     const composerId = rest.slice(0, splitAt);
-    const planUri = rest.slice(splitAt + 1);
-    if (!composerId || !planUri) {
+    const fileUri = rest.slice(splitAt + 1);
+    if (!composerId || !fileUri) {
         return undefined;
     }
-    return { composerId, planUri };
+    return { composerId, fileUri };
+}
+
+export function parseOfsPlanKey(key: string): OfsPlanLink | undefined {
+    const parsed = parseOfsContentKey(key);
+    if (!parsed || !parsed.fileUri.toLowerCase().endsWith('.plan.md')) {
+        return undefined;
+    }
+    return { composerId: parsed.composerId, planUri: parsed.fileUri };
 }
 
 export function readWorkspaceManifests(storageDir: string): WorkspaceManifest[] {
@@ -245,6 +261,23 @@ function parseUriLike(value: unknown): UriLike | undefined {
         fsPath: typeof raw.fsPath === 'string' ? raw.fsPath : undefined,
         external: typeof raw.external === 'string' ? raw.external : undefined,
     };
+}
+
+function parseTrackedRepoPaths(value: unknown): string[] {
+    if (!Array.isArray(value)) {
+        return [];
+    }
+    const paths: string[] = [];
+    for (const item of value) {
+        if (!item || typeof item !== 'object') {
+            continue;
+        }
+        const repoPath = (item as { repoPath?: unknown }).repoPath;
+        if (typeof repoPath === 'string' && repoPath.trim()) {
+            paths.push(repoPath);
+        }
+    }
+    return paths;
 }
 
 function asStringArray(value: unknown): string[] {

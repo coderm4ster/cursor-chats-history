@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The project filter follows the open project or workspace. The dropdown shows that name and All projects.
+- The current view shows the open project or workspace as a group. In a multi-root workspace the member projects are indented under the workspace group.
+- All projects shows a multi-root workspace as its own group, with member projects indented underneath.
+- Nested project groups line up with the chat icon and chat name above them, and their header background and hover start inset with the arrow.
 - The extension is now named Plans and Chats. The previous name was Cursor Chats History.
 - The native panel header is now Plans and Chats. The previous header was History.
 - History header shows Plans or Chats on the left, with icon buttons on the right for view switch, project filter, and sort.

@@ -2,19 +2,24 @@ import {
     ChatRecord,
     Catalog,
     ComposerHeaderRow,
+    OfsFileLink,
     OfsPlanLink,
     PlanFileRecord,
     PlanRecord,
     PlanRegistryEntry,
+    ProjectRef,
     TreeChild,
     TreeRoot,
     ViewMode,
     WorkspaceManifest,
+    WorkspaceMembership,
 } from './types';
 import {
     collectProjects,
     isInsideGlobalPlansDir,
+    isWorkspaceFileUri,
     isWorkspacePlansUri,
+    matchMemberFolder,
     planMatchKey,
     planUriFromRegistry,
     resolveChatProject,
@@ -26,9 +31,11 @@ export interface CatalogInput {
     headers: ComposerHeaderRow[];
     planRegistry: Record<string, PlanRegistryEntry>;
     ofsPlanLinks: OfsPlanLink[];
+    ofsFileLinks?: OfsFileLink[];
     manifests: WorkspaceManifest[];
     planFiles: PlanFileRecord[];
     globalPlansDir: string;
+    workspaceMemberships?: WorkspaceMembership[];
     platform?: NodeJS.Platform;
 }
 
@@ -54,7 +61,14 @@ export function relatedChatIds(entry: PlanRegistryEntry | undefined, extra: stri
 
 export function buildCatalog(input: CatalogInput): Catalog {
     const platform = input.platform ?? process.platform;
-    const chats = buildChats(input.headers, input.manifests, platform);
+    const memberships = indexMemberships(input.workspaceMemberships ?? []);
+    const chats = buildChats(
+        input.headers,
+        input.manifests,
+        input.ofsFileLinks ?? [],
+        memberships,
+        platform,
+    );
     const chatById = new Map(chats.map(chat => [chat.id, chat]));
     const filesByKey = indexPlanFiles(input.planFiles, platform);
     const ofsByPlan = indexOfsLinks(input.ofsPlanLinks, platform);
@@ -67,7 +81,16 @@ export function buildCatalog(input: CatalogInput): Catalog {
         if (!file) {
             continue;
         }
-        const plan = toPlanRecord(entry, file, uri, chatById, ofsByPlan, platform, input.globalPlansDir);
+        const plan = toPlanRecord(
+            entry,
+            file,
+            uri,
+            chatById,
+            ofsByPlan,
+            platform,
+            input.globalPlansDir,
+            memberships,
+        );
         plans.push(plan);
         seen.add(plan.id);
         if (file) {
@@ -80,7 +103,17 @@ export function buildCatalog(input: CatalogInput): Catalog {
             continue;
         }
         const extraChats = ofsByPlan.get(planMatchKey(file.uri, platform)) ?? [];
-        plans.push(toPlanRecord(undefined, file, file.uri, chatById, ofsByPlan, platform, input.globalPlansDir, extraChats));
+        plans.push(toPlanRecord(
+            undefined,
+            file,
+            file.uri,
+            chatById,
+            ofsByPlan,
+            platform,
+            input.globalPlansDir,
+            memberships,
+            extraChats,
+        ));
         seen.add(file.id);
     }
 
@@ -115,6 +148,8 @@ export function buildTree(catalog: Catalog, view: ViewMode): TreeRoot[] {
             uri: plan.uri,
             projectId: plan.projectId,
             projectLabel: plan.projectLabel,
+            workspaceId: plan.workspaceId,
+            workspaceLabel: plan.workspaceLabel,
             children: sortChildren(
                 plan.chatIds
                     .map(id => chatById.get(id))
@@ -132,6 +167,8 @@ export function buildTree(catalog: Catalog, view: ViewMode): TreeRoot[] {
         archived: chat.archived,
         projectId: chat.projectId,
         projectLabel: chat.projectLabel,
+        workspaceId: chat.workspaceId,
+        workspaceLabel: chat.workspaceLabel,
         children: sortChildren(
             catalog.plans
                 .filter(plan => plan.chatIds.includes(chat.id))
@@ -143,25 +180,66 @@ export function buildTree(catalog: Catalog, view: ViewMode): TreeRoot[] {
 function buildChats(
     headers: ComposerHeaderRow[],
     manifests: WorkspaceManifest[],
+    ofsFileLinks: OfsFileLink[],
+    memberships: Map<string, WorkspaceMembership>,
     platform: NodeJS.Platform,
 ): ChatRecord[] {
+    const filesByChat = indexOfsFilesByChat(ofsFileLinks);
     const chats: ChatRecord[] = [];
     for (const header of headers) {
         if (header.isSubagent || header.isDraft || !header.name.trim()) {
             continue;
         }
         const project = resolveChatProject(header.workspaceIdentifier, header.workspaceId, manifests, platform);
+        const assigned = assignChatProject(
+            project,
+            header.trackedRepoPaths ?? [],
+            filesByChat.get(header.composerId) ?? [],
+            memberships,
+            manifests,
+            platform,
+        );
         chats.push({
             id: header.composerId,
             title: header.name.trim(),
             modifiedAt: header.lastUpdatedAt || header.createdAt,
             archived: Boolean(header.isArchived),
-            projectId: project?.id,
-            projectLabel: project?.label,
-            projectUri: project?.uri,
+            projectId: assigned.project?.id,
+            projectLabel: assigned.project?.label,
+            projectUri: assigned.project?.uri,
+            workspaceId: assigned.workspaceId,
+            workspaceLabel: assigned.workspaceLabel,
         });
     }
     return chats;
+}
+
+function assignChatProject(
+    project: { id: string; label: string; uri: string } | undefined,
+    trackedRepoPaths: string[],
+    fileUris: string[],
+    memberships: Map<string, WorkspaceMembership>,
+    manifests: WorkspaceManifest[],
+    platform: NodeJS.Platform,
+): {
+    project?: { id: string; label: string; uri: string };
+    workspaceId?: string;
+    workspaceLabel?: string;
+} {
+    if (!project) {
+        return {};
+    }
+    if (!isWorkspaceProject(project, memberships, manifests, platform)) {
+        return { project };
+    }
+    const membership = memberships.get(project.id);
+    const folders = membership?.folders ?? [];
+    const member = uniqueMemberFolder([...trackedRepoPaths, ...fileUris], folders, platform);
+    return {
+        project: member ?? project,
+        workspaceId: project.id,
+        workspaceLabel: membership?.label || project.label,
+    };
 }
 
 function toPlanRecord(
@@ -172,6 +250,7 @@ function toPlanRecord(
     ofsByPlan: Map<string, string[]>,
     platform: NodeJS.Platform,
     globalPlansDir: string,
+    memberships: Map<string, WorkspaceMembership>,
     extraChats: string[] = [],
 ): PlanRecord {
     const planUri = file?.uri || uri;
@@ -181,7 +260,14 @@ function toPlanRecord(
     const relatedChats = chatIds
         .map(id => chatById.get(id))
         .filter((chat): chat is ChatRecord => Boolean(chat));
-    const project = resolvePlanProject(createdBy, relatedChats, planUri, platform, globalPlansDir);
+    const assigned = resolvePlanAssignment(
+        createdBy,
+        relatedChats,
+        planUri,
+        platform,
+        globalPlansDir,
+        memberships,
+    );
 
     return {
         id: entry?.id || file?.id || planUri,
@@ -189,10 +275,53 @@ function toPlanRecord(
         modifiedAt: entry?.lastUpdatedAt || file?.modifiedAt || 0,
         completed: file?.completed ?? false,
         uri: planUri,
-        projectId: project?.id,
-        projectLabel: project?.label,
-        projectUri: project?.uri,
+        projectId: assigned.project?.id,
+        projectLabel: assigned.project?.label,
+        projectUri: assigned.project?.uri,
+        workspaceId: assigned.workspaceId,
+        workspaceLabel: assigned.workspaceLabel,
         chatIds,
+    };
+}
+
+function resolvePlanAssignment(
+    createdBy: ChatRecord | undefined,
+    relatedChats: ChatRecord[],
+    planUri: string,
+    platform: NodeJS.Platform,
+    globalPlansDir: string,
+    memberships: Map<string, WorkspaceMembership>,
+): {
+    project?: { id: string; label: string; uri: string };
+    workspaceId?: string;
+    workspaceLabel?: string;
+} {
+    const workspaceChat = createdBy?.workspaceId
+        ? createdBy
+        : relatedChats.find(chat => chat.workspaceId);
+    if (workspaceChat?.workspaceId) {
+        const membership = memberships.get(workspaceChat.workspaceId);
+        const folders = membership?.folders ?? [];
+        const workspaceProject = {
+            id: workspaceChat.workspaceId,
+            label: workspaceChat.workspaceLabel || membership?.label || workspaceChat.workspaceId,
+            uri: membership?.uri || workspaceChat.projectUri || workspaceChat.workspaceId,
+        };
+        const fromUri = planUri && !isInsideGlobalPlansDir(planUri, globalPlansDir, platform)
+            ? matchMemberFolder(planUri, folders, platform)
+            : undefined;
+        const fromCreated = memberProjectFromChat(createdBy, workspaceChat.workspaceId);
+        const fromRelated = commonMemberProject(relatedChats, workspaceChat.workspaceId);
+        const member = fromUri || fromCreated || fromRelated;
+        return {
+            project: member ?? workspaceProject,
+            workspaceId: workspaceChat.workspaceId,
+            workspaceLabel: workspaceChat.workspaceLabel || membership?.label,
+        };
+    }
+
+    return {
+        project: resolvePlanProject(createdBy, relatedChats, planUri, platform, globalPlansDir),
     };
 }
 
@@ -235,6 +364,76 @@ function projectFromChat(
     };
 }
 
+function memberProjectFromChat(
+    chat: ChatRecord | undefined,
+    workspaceId: string,
+): ProjectRef | undefined {
+    if (!chat || chat.workspaceId !== workspaceId || !chat.projectId || !chat.projectUri) {
+        return undefined;
+    }
+    if (chat.projectId === workspaceId) {
+        return undefined;
+    }
+    return {
+        id: chat.projectId,
+        label: chat.projectLabel || chat.projectId,
+        uri: chat.projectUri,
+    };
+}
+
+function commonMemberProject(chats: ChatRecord[], workspaceId: string): ProjectRef | undefined {
+    const members = new Map<string, ProjectRef>();
+    for (const chat of chats) {
+        const member = memberProjectFromChat(chat, workspaceId);
+        if (member) {
+            members.set(member.id, member);
+        }
+    }
+    if (members.size !== 1) {
+        return undefined;
+    }
+    return [...members.values()][0];
+}
+
+function uniqueMemberFolder(
+    paths: string[],
+    folders: ProjectRef[],
+    platform: NodeJS.Platform,
+): ProjectRef | undefined {
+    if (!folders.length) {
+        return undefined;
+    }
+    const matched = new Map<string, ProjectRef>();
+    for (const pathOrUri of paths) {
+        const folder = matchMemberFolder(pathOrUri, folders, platform);
+        if (folder) {
+            matched.set(folder.id, folder);
+        }
+    }
+    if (matched.size !== 1) {
+        return undefined;
+    }
+    return [...matched.values()][0];
+}
+
+function isWorkspaceProject(
+    project: { id: string; uri: string },
+    memberships: Map<string, WorkspaceMembership>,
+    manifests: WorkspaceManifest[],
+    platform: NodeJS.Platform,
+): boolean {
+    if (memberships.has(project.id) || isWorkspaceFileUri(project.uri)) {
+        return true;
+    }
+    return manifests.some(manifest =>
+        manifest.kind === 'workspace' && toResolved(manifest.uri, platform).id === project.id,
+    );
+}
+
+function indexMemberships(memberships: WorkspaceMembership[]): Map<string, WorkspaceMembership> {
+    return new Map(memberships.map(item => [item.workspaceId, item]));
+}
+
 function indexPlanFiles(files: PlanFileRecord[], platform: NodeJS.Platform): Map<string, PlanFileRecord> {
     const map = new Map<string, PlanFileRecord>();
     for (const file of files) {
@@ -269,6 +468,18 @@ function indexOfsLinks(links: OfsPlanLink[], platform: NodeJS.Platform): Map<str
     return map;
 }
 
+function indexOfsFilesByChat(links: OfsFileLink[]): Map<string, string[]> {
+    const map = new Map<string, string[]>();
+    for (const link of links) {
+        const list = map.get(link.composerId) ?? [];
+        if (!list.includes(link.fileUri)) {
+            list.push(link.fileUri);
+        }
+        map.set(link.composerId, list);
+    }
+    return map;
+}
+
 function sortChildren(children: TreeChild[]): TreeChild[] {
     return [...children].sort((a, b) => b.modifiedAt - a.modifiedAt || a.title.localeCompare(b.title));
 }
@@ -293,4 +504,3 @@ function planToChild(plan: PlanRecord): TreeChild {
         uri: plan.uri,
     };
 }
-

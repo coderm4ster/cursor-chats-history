@@ -102,22 +102,6 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       cursor: pointer;
       z-index: 2;
     }
-    .project-list {
-      display: none;
-      flex-direction: column;
-      gap: 2px;
-      max-height: 110px;
-      overflow: auto;
-      padding: 4px;
-      border: 1px solid var(--vscode-dropdown-border, transparent);
-    }
-    .project-list.visible { display: flex; }
-    .project-list label {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-      font-size: 12px;
-    }
     .list {
       flex: 1;
       overflow: auto;
@@ -139,14 +123,25 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     }
     .row:hover { background: var(--vscode-list-hoverBackground); }
     .row.child { padding-left: 24px; }
+    .row.nested,
+    .project-header.nested {
+      margin-left: 24px;
+      padding-left: 8px;
+    }
+    .row.child.nested {
+      margin-left: 40px;
+      padding-left: 8px;
+    }
     .project-header {
       background: var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border));
     }
+    .project-header.nested .twist { width: 16px; }
     .project-header .title {
       color: var(--vscode-descriptionForeground);
     }
     .project-header:hover { background: var(--vscode-list-hoverBackground); }
-    .remote-tag {
+    .remote-tag,
+    .workspace-tag {
       flex-shrink: 0;
       padding: 0 5px;
       border-radius: 8px;
@@ -214,7 +209,6 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
           </button>
           <select id="filterMode" title="Project filter" aria-label="Project filter">
             <option value="current">Current project</option>
-            <option value="workspace">Workspace projects</option>
             <option value="all">All projects</option>
           </select>
         </span>
@@ -233,7 +227,6 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         </span>
       </div>
     </div>
-    <div id="projectList" class="project-list"></div>
   </div>
   <div id="list" class="list"></div>
   <div class="search">
@@ -244,7 +237,6 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     const state = {
       view: 'plans',
       filterMode: 'current',
-      selectedProjectIds: [],
       sortField: 'modified',
       sortDirection: 'desc',
       plansSortField: 'modified',
@@ -254,8 +246,8 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       search: '',
       roots: [],
       groups: [],
-      groupByProject: false,
-      workspaceProjects: [],
+      groupMode: 'flat',
+      scopeLabel: 'Current project',
       expanded: {},
       projectExpanded: {},
       error: '',
@@ -265,7 +257,6 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     const searchEl = document.getElementById('search');
     const filterEl = document.getElementById('filterMode');
     const sortEl = document.getElementById('sortOrder');
-    const projectListEl = document.getElementById('projectList');
     const viewTitleEl = document.getElementById('viewTitle');
     const viewToggleBtn = document.getElementById('viewToggle');
     const filterButton = document.getElementById('filterButton');
@@ -280,7 +271,6 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       vscode.setState({
         view: state.view,
         filterMode: state.filterMode,
-        selectedProjectIds: state.selectedProjectIds,
         sortField: state.sortField,
         sortDirection: state.sortDirection,
         plansSortField: state.plansSortField,
@@ -299,7 +289,6 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         type: 'uiChanged',
         view: state.view,
         filterMode: state.filterMode,
-        selectedProjectIds: state.selectedProjectIds,
         sortField: state.sortField,
         sortDirection: state.sortDirection,
         plansSortField: state.plansSortField,
@@ -382,8 +371,8 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         Object.assign(state, message.state || {});
         state.roots = message.roots || [];
         state.groups = message.groups || [];
-        state.groupByProject = !!message.groupByProject;
-        state.workspaceProjects = message.workspaceProjects || [];
+        state.groupMode = message.groupMode || 'flat';
+        state.scopeLabel = message.scopeLabel || 'Current project';
         state.error = message.error || '';
         if (!message.state || message.state.projectExpanded === undefined) {
           state.projectExpanded = projectExpanded || {};
@@ -436,18 +425,18 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     }
 
     function render() {
-      filterEl.value = state.filterMode;
+      syncFilterOptions();
+      filterEl.value = state.filterMode === 'all' ? 'all' : 'current';
       syncSortOptions();
       sortEl.value = state.sortField + '-' + state.sortDirection;
       renderHeader();
-      renderProjectList();
 
       if (state.error) {
         listEl.innerHTML = '<div class="error"></div>';
         listEl.firstChild.textContent = state.error;
         return;
       }
-      const grouped = !!state.groupByProject;
+      const grouped = state.groupMode === 'projects' || state.groupMode === 'all';
       const empty = grouped ? !state.groups.length : !state.roots.length;
       if (empty) {
         listEl.innerHTML = '<div class="empty">No matching history items.</div>';
@@ -457,24 +446,37 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       listEl.innerHTML = '';
       if (grouped) {
         for (const group of state.groups) {
-          listEl.appendChild(renderGroup(group));
+          listEl.appendChild(renderGroup(group, false));
         }
         syncTitleTooltips();
         return;
       }
       for (const root of state.roots) {
-        listEl.appendChild(renderRoot(root));
+        listEl.appendChild(renderRoot(root, false));
       }
       syncTitleTooltips();
     }
 
-    function renderGroup(group) {
+    function syncFilterOptions() {
+      const current = filterEl.querySelector('option[value="current"]');
+      if (current) {
+        current.textContent = state.scopeLabel || 'Current project';
+      }
+    }
+
+    function renderGroup(group, nested) {
       const wrap = document.createElement('div');
       const expanded = state.projectExpanded[group.id] !== false;
       const header = document.createElement('div');
-      header.className = 'row project-header';
+      header.className = nested ? 'row project-header nested' : 'row project-header';
       header.appendChild(twist(expanded ? '▾' : '▸'));
       header.appendChild(titleEl(group.label));
+      if (group.workspace) {
+        const tag = document.createElement('span');
+        tag.className = 'workspace-tag';
+        tag.textContent = 'workspace';
+        header.appendChild(tag);
+      }
       if (group.remote) {
         const tag = document.createElement('span');
         tag.className = 'remote-tag';
@@ -488,8 +490,11 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       });
       wrap.appendChild(header);
       if (expanded) {
-        for (const root of group.roots) {
-          wrap.appendChild(renderRoot(root));
+        for (const root of group.roots || []) {
+          wrap.appendChild(renderRoot(root, nested));
+        }
+        for (const childGroup of group.groups || []) {
+          wrap.appendChild(renderGroup(childGroup, true));
         }
       }
       return wrap;
@@ -541,36 +546,10 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       }
     }
 
-    function renderProjectList() {
-      const show = state.filterMode === 'workspace' && state.workspaceProjects.length > 1;
-      projectListEl.classList.toggle('visible', show);
-      projectListEl.innerHTML = '';
-      if (!show) {
-        return;
-      }
-      const selected = new Set(state.selectedProjectIds.length ? state.selectedProjectIds : state.workspaceProjects.map(p => p.id));
-      for (const project of state.workspaceProjects) {
-        const label = document.createElement('label');
-        const box = document.createElement('input');
-        box.type = 'checkbox';
-        box.checked = selected.has(project.id);
-        box.addEventListener('change', () => {
-          const next = new Set(selected);
-          if (box.checked) next.add(project.id); else next.delete(project.id);
-          state.selectedProjectIds = Array.from(next);
-          persistAndRender();
-          postUi();
-        });
-        label.appendChild(box);
-        label.appendChild(document.createTextNode(project.label));
-        projectListEl.appendChild(label);
-      }
-    }
-
-    function renderRoot(root) {
+    function renderRoot(root, nested) {
       const wrap = document.createElement('div');
       const row = document.createElement('div');
-      row.className = 'row';
+      row.className = nested ? 'row nested' : 'row';
       const expanded = !!state.expanded[root.kind + ':' + root.id];
       row.appendChild(twist(root.children.length ? (expanded ? '▾' : '▸') : ''));
       row.appendChild(iconFor(root));
@@ -587,15 +566,15 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       wrap.appendChild(row);
       if (expanded) {
         for (const child of root.children) {
-          wrap.appendChild(renderChild(child));
+          wrap.appendChild(renderChild(child, nested));
         }
       }
       return wrap;
     }
 
-    function renderChild(child) {
+    function renderChild(child, nested) {
       const row = document.createElement('div');
-      row.className = 'row child';
+      row.className = nested ? 'row child nested' : 'row child';
       row.appendChild(twist(''));
       row.appendChild(iconFor(child));
       row.appendChild(titleEl(child.title, child.kind === 'chat' && child.archived));

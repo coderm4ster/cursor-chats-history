@@ -8,8 +8,10 @@ This extension only reads local Grok Build data. It does not upload chats or pla
 
 - Activity Bar view with **Plans** and **Chats** trees
 - Two-level tree: a plan with its related chats, or a chat with its related plans
-- Project filter: current project, workspace projects, or all known projects
-- Project grouping when the All projects filter is selected or a multi-root workspace is open
+- Project filter: the open project or workspace, or all known projects
+- The filter follows the open project or workspace in real time
+- The open project or workspace is shown as a group; in a multi-root workspace the member projects are indented underneath
+- In All projects, a multi-root workspace shows its projects as indented groups; items that do not belong to one project stay in the workspace group
 - Sort roots by name or modification date, ascending or descending
 - In the Plans view, also sort by completion: Incomplete first or Completed first
 - In the Chats view, also sort by archive state: Active first or Archived first
@@ -39,7 +41,7 @@ grok-build --install-extension plans-and-chats-1.0.0.vsix
 4. Type in the search box at the bottom of the panel.
 5. Click a plan to open the `.plan.md` file. Click a chat to reopen the conversation.
 
-By default the list is scoped to the open project, or to every folder in a multi-root workspace. The global **All projects** filter is never the default.
+By default the list is scoped to the open project or workspace. The filter label is the project or workspace name. The global **All projects** filter is never the default. A single open project appears as its own group. In a multi-root workspace, the workspace group contains its own items and the member projects as indented groups.
 
 ## Requirements
 

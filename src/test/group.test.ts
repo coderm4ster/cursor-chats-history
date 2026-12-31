@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { groupRootsByProject } from '../model/group';
-import { TreeRoot } from '../model/types';
+import { groupRootsByProject, groupRootsForAllProjects, groupRootsForOpenWorkspace } from '../model/group';
+import { TreeRoot, WorkspaceMembership } from '../model/types';
 
 const root = (
     partial: Partial<TreeRoot> & { id: string; title: string; modifiedAt: number },
@@ -153,5 +153,193 @@ describe('groupRootsByProject', () => {
         assert.deepEqual(archivedFirst.map(group => group.id), ['beta', 'alpha']);
         assert.deepEqual(activeFirst[0]?.roots.map(item => item.id), ['b1', 'b2']);
         assert.deepEqual(archivedFirst[0]?.roots.map(item => item.id), ['b1', 'b2']);
+    });
+});
+
+describe('groupRootsForAllProjects', () => {
+    const membership: WorkspaceMembership = {
+        workspaceId: 'file:c:/projects/defold/creativebuildingblocks.code-workspace',
+        label: 'CreativeBuildingBlocks',
+        uri: 'file:///c:/Projects/Defold/CreativeBuildingBlocks.code-workspace',
+        folders: [
+            {
+                id: 'file:c:/projects/defold/creativebuildingblocks',
+                label: 'CreativeBuildingBlocks',
+                uri: 'file:///c:/Projects/Defold/CreativeBuildingBlocks',
+            },
+            {
+                id: 'file:c:/projects/defold/blocks editor',
+                label: 'Blocks Editor',
+                uri: 'file:///c:/Projects/Defold/Blocks Editor',
+            },
+        ],
+    };
+
+    it('nests assigned workspace projects and keeps unassigned roots on the workspace', () => {
+        const groups = groupRootsForAllProjects([
+            root({
+                id: 'folder-chat',
+                title: 'Folder chat',
+                modifiedAt: 40,
+                projectId: 'file:c:/projects/defold/creativebuildingblocks',
+                projectLabel: 'CreativeBuildingBlocks',
+            }),
+            root({
+                id: 'game-chat',
+                title: 'Game chat',
+                modifiedAt: 30,
+                projectId: 'file:c:/projects/defold/creativebuildingblocks',
+                projectLabel: 'CreativeBuildingBlocks',
+                workspaceId: membership.workspaceId,
+                workspaceLabel: membership.label,
+            }),
+            root({
+                id: 'editor-chat',
+                title: 'Editor chat',
+                modifiedAt: 20,
+                projectId: 'file:c:/projects/defold/blocks editor',
+                projectLabel: 'Blocks Editor',
+                workspaceId: membership.workspaceId,
+                workspaceLabel: membership.label,
+            }),
+            root({
+                id: 'workspace-chat',
+                title: 'Workspace chat',
+                modifiedAt: 10,
+                projectId: membership.workspaceId,
+                projectLabel: membership.label,
+                workspaceId: membership.workspaceId,
+                workspaceLabel: membership.label,
+            }),
+        ], 'modified', 'desc', [membership]);
+
+        const folderGroup = groups.find(group => group.id === 'file:c:/projects/defold/creativebuildingblocks');
+        const workspaceGroup = groups.find(group => group.id === membership.workspaceId);
+        assert.equal(folderGroup?.roots.map(item => item.id).join(','), 'folder-chat');
+        assert.equal(workspaceGroup?.workspace, true);
+        assert.deepEqual(workspaceGroup?.roots.map(item => item.id), ['workspace-chat']);
+        assert.deepEqual(workspaceGroup?.groups?.map(group => group.label), ['CreativeBuildingBlocks', 'Blocks Editor']);
+        assert.equal(workspaceGroup?.groups?.[0]?.id, `${membership.workspaceId}::file:c:/projects/defold/creativebuildingblocks`);
+        assert.deepEqual(workspaceGroup?.groups?.[1]?.roots.map(item => item.id), ['editor-chat']);
+    });
+
+    it('omits nested project groups that have no visible roots', () => {
+        const groups = groupRootsForAllProjects([
+            root({
+                id: 'workspace-chat',
+                title: 'Workspace chat',
+                modifiedAt: 10,
+                projectId: membership.workspaceId,
+                projectLabel: membership.label,
+                workspaceId: membership.workspaceId,
+                workspaceLabel: membership.label,
+            }),
+        ], 'modified', 'desc', [membership]);
+
+        assert.equal(groups.length, 1);
+        assert.deepEqual(groups[0]?.groups, []);
+        assert.deepEqual(groups[0]?.roots.map(item => item.id), ['workspace-chat']);
+    });
+
+    it('keeps an unreadable workspace as a single group', () => {
+        const groups = groupRootsForAllProjects([
+            root({
+                id: 'workspace-chat',
+                title: 'Workspace chat',
+                modifiedAt: 10,
+                projectId: 'file:c:/projects/missing.code-workspace',
+                projectLabel: 'missing',
+                workspaceId: 'file:c:/projects/missing.code-workspace',
+                workspaceLabel: 'missing',
+            }),
+        ], 'modified', 'desc', []);
+
+        assert.equal(groups.length, 1);
+        assert.equal(groups[0]?.id, 'file:c:/projects/missing.code-workspace');
+        assert.equal(groups[0]?.workspace, true);
+        assert.equal(groups[0]?.groups, undefined);
+    });
+});
+
+describe('groupRootsForOpenWorkspace', () => {
+    it('shows the open workspace group with indented member projects', () => {
+        const membership: WorkspaceMembership = {
+            workspaceId: 'file:c:/projects/defold/creativebuildingblocks.code-workspace',
+            label: 'CreativeBuildingBlocks',
+            uri: 'file:///c:/Projects/Defold/CreativeBuildingBlocks.code-workspace',
+            folders: [
+                {
+                    id: 'file:c:/projects/defold/creativebuildingblocks',
+                    label: 'CreativeBuildingBlocks',
+                    uri: 'file:///c:/Projects/Defold/CreativeBuildingBlocks',
+                },
+                {
+                    id: 'file:c:/projects/defold/blocks editor',
+                    label: 'Blocks Editor',
+                    uri: 'file:///c:/Projects/Defold/Blocks Editor',
+                },
+            ],
+        };
+        const groups = groupRootsForOpenWorkspace([
+            root({
+                id: 'workspace-chat',
+                title: 'Workspace chat',
+                modifiedAt: 30,
+                projectId: membership.workspaceId,
+                projectLabel: membership.label,
+                workspaceId: membership.workspaceId,
+                workspaceLabel: membership.label,
+            }),
+            root({
+                id: 'game-chat',
+                title: 'Game chat',
+                modifiedAt: 20,
+                projectId: 'file:c:/projects/defold/creativebuildingblocks',
+                projectLabel: 'CreativeBuildingBlocks',
+                workspaceId: membership.workspaceId,
+                workspaceLabel: membership.label,
+            }),
+            root({
+                id: 'editor-chat',
+                title: 'Editor chat',
+                modifiedAt: 10,
+                projectId: 'file:c:/projects/defold/blocks editor',
+                projectLabel: 'Blocks Editor',
+                workspaceId: membership.workspaceId,
+                workspaceLabel: membership.label,
+            }),
+        ], 'modified', 'desc', membership);
+
+        assert.equal(groups.length, 1);
+        assert.equal(groups[0]?.workspace, true);
+        assert.deepEqual(groups[0]?.roots.map(item => item.id), ['workspace-chat']);
+        assert.deepEqual(groups[0]?.groups?.map(group => group.label), ['CreativeBuildingBlocks', 'Blocks Editor']);
+        assert.equal(groups[0]?.groups?.[0]?.id, `${membership.workspaceId}::file:c:/projects/defold/creativebuildingblocks`);
+    });
+
+    it('shows a project group when only one project is open', () => {
+        const groups = groupRootsForOpenWorkspace([
+            root({
+                id: 'plan-a',
+                title: 'Plan A',
+                modifiedAt: 10,
+                projectId: 'file:c:/projects/app',
+                projectLabel: 'App',
+            }),
+        ], 'modified', 'desc', {
+            workspaceId: 'file:c:/projects/app',
+            label: 'App',
+            uri: 'file:///c:/Projects/App',
+            folders: [{
+                id: 'file:c:/projects/app',
+                label: 'App',
+                uri: 'file:///c:/Projects/App',
+            }],
+        });
+
+        assert.equal(groups.length, 1);
+        assert.equal(groups[0]?.label, 'App');
+        assert.equal(groups[0]?.workspace, undefined);
+        assert.deepEqual(groups[0]?.roots.map(item => item.id), ['plan-a']);
     });
 });
