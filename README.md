@@ -42,7 +42,7 @@ grok-build --install-extension plans-and-chats-1.0.0.vsix
 2. The header title shows **Plans** or **Chats**. Use the toggle icon to switch to the other view.
 3. Open the project filter and sort lists from their header icons. These open the editor context menu. Right-clicking elsewhere in the panel does not open a menu.
 4. Type in the **Filter by title** box at the bottom of the panel. Turn on the content icon to also search plan text and chat message text. Title matches appear immediately; content matches are added while the search is running.
-5. Click a plan to open the `.plan.md` file in a new tab. Click a chat to reopen the conversation in a new tab. If that plan or chat is already open, the existing tab is focused.
+5. Click a plan to open the `.plan.md` file in a new tab. Click a chat to reopen the conversation in a new tab. If that plan or chat is already open, the existing tab is focused. If no chat tab with content is open, the selected chat opens without an extra empty New Agent tab. A chat tab with typed request text stays open.
 
 By default the list is scoped to the open project or workspace. The filter label is the project or workspace name. The global **All projects** filter is never the default. A single open project appears as its own group. In a multi-root workspace, the workspace group contains its own items and the member projects as indented groups.
 

@@ -1,3 +1,4 @@
+import { isUnusedEmptyChat } from './db';
 import { planMatchKey } from '../model/project';
 
 export type CommandExecutor = (command: string, ...args: unknown[]) => Thenable<unknown>;
@@ -17,6 +18,7 @@ export interface EditorTabLike {
 export interface ChatOpenHost {
     executeCommand?: CommandExecutor;
     listTabs?: () => readonly EditorTabLike[];
+    isUnusedEmptyChat?: (composerId: string) => Promise<boolean>;
 }
 
 export interface PlanOpenHost {
@@ -46,10 +48,43 @@ export async function openEditorChat(
     // and ignores openInNewTab. inOwnDesign skips that handoff so openInNewTab can keep the
     // existing chat tab and open this chat beside it. If the chat is already open, the same
     // call focuses that tab.
+    // When no content-bearing chat is open, skip inOwnDesign so the native path can open the
+    // selected chat before the panel appears. That avoids the recovery New Agent tab. A draft
+    // with typed request text counts as content, so that tab stays open.
+    const openIds = await readOpenComposerIds(executeCommand);
+    if (openIds && !(await hasContentChatTab(openIds, host.isUnusedEmptyChat ?? isUnusedEmptyChat))) {
+        await executeCommand('composer.openComposer', composerId);
+        return;
+    }
+
     await executeCommand('composer.openComposer', composerId, {
         openInNewTab: true,
         inOwnDesign: true,
     });
+}
+
+async function readOpenComposerIds(executeCommand: CommandExecutor): Promise<string[] | undefined> {
+    try {
+        const openIds = await executeCommand('composer.getOrderedSelectedComposerIds');
+        if (!Array.isArray(openIds)) {
+            return undefined;
+        }
+        return openIds.filter((id): id is string => typeof id === 'string' && id.length > 0);
+    } catch {
+        return undefined;
+    }
+}
+
+async function hasContentChatTab(
+    openIds: readonly string[],
+    unusedEmptyChat: (composerId: string) => Promise<boolean>,
+): Promise<boolean> {
+    for (const openId of openIds) {
+        if (!(await unusedEmptyChat(openId))) {
+            return true;
+        }
+    }
+    return false;
 }
 
 export async function openEditorPlan(

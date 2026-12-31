@@ -10,6 +10,7 @@
 - Right-clicking the history panel no longer opens the default Cut, Copy, and Paste menu.
 - Text in the history panel can no longer be selected, except in the search box.
 - Archived chat names are struck through.
+- Opening a chat when no content-bearing chat tab is open no longer also opens an empty New Agent tab. A chat tab with typed request text stays open, including after the window is reopened.
 
 ## 1.0.1
 

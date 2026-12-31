@@ -8,16 +8,20 @@ describe('openEditorChat', () => {
         await openEditorChat('chat-1', {
             executeCommand: async (command, ...args) => {
                 calls.push({ command, args });
+                if (command === 'composer.getOrderedSelectedComposerIds') {
+                    return [];
+                }
             },
             listTabs: () => [],
         });
         assert.deepEqual(calls, [
             { command: 'composer.getComposerHandleById', args: ['chat-1'] },
-            { command: 'composer.openComposer', args: ['chat-1', { openInNewTab: true, inOwnDesign: true }] },
+            { command: 'composer.getOrderedSelectedComposerIds', args: [] },
+            { command: 'composer.openComposer', args: ['chat-1'] },
         ]);
     });
 
-    it('still opens the chat in a new tab when preload fails', async () => {
+    it('still opens the chat when preload fails', async () => {
         const calls: Array<{ command: string; args: unknown[] }> = [];
         await openEditorChat('chat-2', {
             executeCommand: async (command, ...args) => {
@@ -25,26 +29,105 @@ describe('openEditorChat', () => {
                 if (command === 'composer.getComposerHandleById') {
                     throw new Error('handle serialization failed');
                 }
+                if (command === 'composer.getOrderedSelectedComposerIds') {
+                    return [];
+                }
             },
             listTabs: () => [],
         });
         assert.deepEqual(calls, [
             { command: 'composer.getComposerHandleById', args: ['chat-2'] },
-            { command: 'composer.openComposer', args: ['chat-2', { openInNewTab: true, inOwnDesign: true }] },
+            { command: 'composer.getOrderedSelectedComposerIds', args: [] },
+            { command: 'composer.openComposer', args: ['chat-2'] },
         ]);
     });
 
-    it('asks Cursor to open the chat in a new tab even when tabGroups cannot see chat tabs', async () => {
+    it('opens the first chat on the native path even when tabGroups cannot see chat tabs', async () => {
         const calls: Array<{ command: string; args: unknown[] }> = [];
         await openEditorChat('chat-3', {
             executeCommand: async (command, ...args) => {
                 calls.push({ command, args });
+                if (command === 'composer.getOrderedSelectedComposerIds') {
+                    return [];
+                }
             },
             listTabs: () => [],
         });
         assert.deepEqual(calls, [
             { command: 'composer.getComposerHandleById', args: ['chat-3'] },
-            { command: 'composer.openComposer', args: ['chat-3', { openInNewTab: true, inOwnDesign: true }] },
+            { command: 'composer.getOrderedSelectedComposerIds', args: [] },
+            { command: 'composer.openComposer', args: ['chat-3'] },
+        ]);
+    });
+
+    it('opens a new tab when a content-bearing chat is already open', async () => {
+        const calls: Array<{ command: string; args: unknown[] }> = [];
+        await openEditorChat('chat-4', {
+            executeCommand: async (command, ...args) => {
+                calls.push({ command, args });
+                if (command === 'composer.getOrderedSelectedComposerIds') {
+                    return ['open-chat'];
+                }
+            },
+            isUnusedEmptyChat: async () => false,
+        });
+        assert.deepEqual(calls, [
+            { command: 'composer.getComposerHandleById', args: ['chat-4'] },
+            { command: 'composer.getOrderedSelectedComposerIds', args: [] },
+            { command: 'composer.openComposer', args: ['chat-4', { openInNewTab: true, inOwnDesign: true }] },
+        ]);
+    });
+
+    it('uses the native open path when only an unused empty chat is open', async () => {
+        const calls: Array<{ command: string; args: unknown[] }> = [];
+        await openEditorChat('chat-5', {
+            executeCommand: async (command, ...args) => {
+                calls.push({ command, args });
+                if (command === 'composer.getOrderedSelectedComposerIds') {
+                    return ['empty-agent'];
+                }
+            },
+            isUnusedEmptyChat: async id => id === 'empty-agent',
+        });
+        assert.deepEqual(calls, [
+            { command: 'composer.getComposerHandleById', args: ['chat-5'] },
+            { command: 'composer.getOrderedSelectedComposerIds', args: [] },
+            { command: 'composer.openComposer', args: ['chat-5'] },
+        ]);
+    });
+
+    it('opens a new tab when the open draft already has typed request text', async () => {
+        const calls: Array<{ command: string; args: unknown[] }> = [];
+        await openEditorChat('chat-6', {
+            executeCommand: async (command, ...args) => {
+                calls.push({ command, args });
+                if (command === 'composer.getOrderedSelectedComposerIds') {
+                    return ['typed-draft'];
+                }
+            },
+            isUnusedEmptyChat: async () => false,
+        });
+        assert.deepEqual(calls, [
+            { command: 'composer.getComposerHandleById', args: ['chat-6'] },
+            { command: 'composer.getOrderedSelectedComposerIds', args: [] },
+            { command: 'composer.openComposer', args: ['chat-6', { openInNewTab: true, inOwnDesign: true }] },
+        ]);
+    });
+
+    it('keeps the new-tab open path when listing open chats fails', async () => {
+        const calls: Array<{ command: string; args: unknown[] }> = [];
+        await openEditorChat('chat-7', {
+            executeCommand: async (command, ...args) => {
+                calls.push({ command, args });
+                if (command === 'composer.getOrderedSelectedComposerIds') {
+                    throw new Error('composer ids unavailable');
+                }
+            },
+        });
+        assert.deepEqual(calls, [
+            { command: 'composer.getComposerHandleById', args: ['chat-7'] },
+            { command: 'composer.getOrderedSelectedComposerIds', args: [] },
+            { command: 'composer.openComposer', args: ['chat-7', { openInNewTab: true, inOwnDesign: true }] },
         ]);
     });
 });

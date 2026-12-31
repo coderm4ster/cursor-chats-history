@@ -4,7 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
-import { parseOfsContentKey, parseOfsPlanKey, readChatSearchTexts } from '../editor/db';
+import { isUnusedEmptyChat, parseOfsContentKey, parseOfsPlanKey, readChatSearchTexts } from '../editor/db';
 import { getEditorUserDataDir, getGlobalPlansDir } from '../editor/paths';
 
 describe('sqlite helpers', () => {
@@ -78,6 +78,105 @@ describe('sqlite helpers', () => {
 
             const missing = await readChatSearchTexts('missing-chat', dbPath);
             assert.equal(missing.get('missing-chat'), '');
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('treats only a fully unused empty draft as an unused empty chat', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plans-and-chats-'));
+        const dbPath = path.join(dir, 'state.vscdb');
+        const emptyRichText = JSON.stringify({
+            root: {
+                children: [{ children: [], type: 'paragraph' }],
+                type: 'root',
+            },
+        });
+        const typedRichText = JSON.stringify({
+            root: {
+                children: [{ children: [{ text: 'typed request', type: 'text' }], type: 'paragraph' }],
+                type: 'root',
+            },
+        });
+        const db = new DatabaseSync(dbPath);
+        try {
+            db.exec('CREATE TABLE composerHeaders (composerId TEXT UNIQUE, isSubagent INTEGER, value BLOB)');
+            db.exec('CREATE TABLE cursorDiskKV (key TEXT UNIQUE, value BLOB)');
+            const insertHeader = db.prepare(
+                'INSERT INTO composerHeaders (composerId, isSubagent, value) VALUES (?, ?, ?)',
+            );
+            const insertData = db.prepare('INSERT INTO cursorDiskKV (key, value) VALUES (?, ?)');
+
+            insertHeader.run('empty-agent', 0, JSON.stringify({ isDraft: true }));
+            insertData.run('composerData:empty-agent', JSON.stringify({
+                isDraft: true,
+                text: '',
+                richText: '',
+                fullConversationHeadersOnly: [],
+                conversationMap: {},
+                queueItems: [],
+                addedFiles: 0,
+            }));
+
+            insertHeader.run('empty-rich', 0, JSON.stringify({ isDraft: true }));
+            insertData.run('composerData:empty-rich', JSON.stringify({
+                isDraft: true,
+                text: '',
+                richText: emptyRichText,
+                fullConversationHeadersOnly: [],
+                conversationMap: {},
+                queueItems: [],
+                addedFiles: 0,
+            }));
+
+            insertHeader.run('named-chat', 0, JSON.stringify({ name: 'Named chat' }));
+            insertData.run('composerData:named-chat', JSON.stringify({
+                name: 'Named chat',
+                text: '',
+                fullConversationHeadersOnly: [],
+            }));
+
+            insertHeader.run('typed-draft', 0, JSON.stringify({ isDraft: true }));
+            insertData.run('composerData:typed-draft', JSON.stringify({
+                isDraft: true,
+                text: 'hello',
+                fullConversationHeadersOnly: [],
+            }));
+
+            insertHeader.run('typed-rich', 0, JSON.stringify({ isDraft: true }));
+            insertData.run('composerData:typed-rich', JSON.stringify({
+                isDraft: true,
+                text: '',
+                richText: typedRichText,
+                fullConversationHeadersOnly: [],
+            }));
+
+            insertHeader.run('persisted-draft', 0, JSON.stringify({ isDraft: true }));
+            insertData.run('composerData:persisted-draft', JSON.stringify({
+                isDraft: true,
+                text: '',
+                richText: '',
+                fullConversationHeadersOnly: [],
+                conversationMap: {},
+                queueItems: [],
+                addedFiles: 0,
+            }));
+            insertData.run('composerDraft:persisted-draft', JSON.stringify({
+                text: 'keep this typed draft',
+                richText: typedRichText,
+            }));
+        } finally {
+            db.close();
+        }
+
+        try {
+            assert.equal(await isUnusedEmptyChat('empty-agent', dbPath), true);
+            assert.equal(await isUnusedEmptyChat('empty-rich', dbPath), true);
+            assert.equal(await isUnusedEmptyChat('named-chat', dbPath), false);
+            assert.equal(await isUnusedEmptyChat('typed-draft', dbPath), false);
+            assert.equal(await isUnusedEmptyChat('typed-rich', dbPath), false);
+            assert.equal(await isUnusedEmptyChat('persisted-draft', dbPath), false);
+            assert.equal(await isUnusedEmptyChat('missing-chat', dbPath), false);
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }

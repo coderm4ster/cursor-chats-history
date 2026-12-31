@@ -37,6 +37,20 @@ export async function readChatSearchTexts(
     return withBusyRetry(() => readChatSearchTextsFromDb(dbPath, ids));
 }
 
+export async function isUnusedEmptyChat(
+    composerId: string,
+    dbPath: string = getGlobalDbPath(),
+): Promise<boolean> {
+    if (!composerId) {
+        return false;
+    }
+    try {
+        return await withBusyRetry(() => readUnusedEmptyChat(dbPath, composerId));
+    } catch {
+        return false;
+    }
+}
+
 function readChatSearchTextsFromDb(dbPath: string, composerIds: string[]): Map<string, string> {
     const texts = new Map<string, string>();
     if (!composerIds.length) {
@@ -87,6 +101,133 @@ function readOneChatSearchText(db: DatabaseSync, composerId: string): string {
         }
         return '';
     }
+}
+
+function readUnusedEmptyChat(dbPath: string, composerId: string): boolean {
+    if (!fs.existsSync(dbPath)) {
+        return false;
+    }
+
+    const db = new DatabaseSync(dbPath, { readOnly: true });
+    try {
+        const header = db.prepare(
+            'SELECT isSubagent, value FROM composerHeaders WHERE composerId = ?',
+        ).get(composerId) as { isSubagent?: unknown; value?: unknown } | undefined;
+        if (!header) {
+            return false;
+        }
+        const headerValue = parseJsonObject(asText(header.value));
+        if (asCount(header.isSubagent) > 0 || headerValue?.isSubagent === true) {
+            return false;
+        }
+        if (hasTrimmedText(headerValue?.name)) {
+            return false;
+        }
+        if (headerValue?.isProject === true || headerValue?.isSpec === true) {
+            return false;
+        }
+
+        const row = db.prepare('SELECT value FROM cursorDiskKV WHERE key = ?').get(`composerData:${composerId}`) as
+            | { value?: unknown }
+            | undefined;
+        if (!row) {
+            if (composerDraftHasUserText(db, composerId)) {
+                return false;
+            }
+            return headerValue?.isDraft === true || !hasTrimmedText(headerValue?.name);
+        }
+
+        const data = parseJsonObject(asText(row.value));
+        if (!data) {
+            return false;
+        }
+        if (hasTrimmedText(data.name)) {
+            return false;
+        }
+        if (data.isProject === true || data.isSpec === true || data.isBestOfNSubcomposer === true) {
+            return false;
+        }
+        if (hasTrimmedText(data.text) || richTextHasUserText(data.richText)) {
+            return false;
+        }
+        if (composerDraftHasUserText(db, composerId)) {
+            return false;
+        }
+        if (Array.isArray(data.fullConversationHeadersOnly) && data.fullConversationHeadersOnly.length > 0) {
+            return false;
+        }
+        if (data.conversationMap && typeof data.conversationMap === 'object' && Object.keys(data.conversationMap).length > 0) {
+            return false;
+        }
+        if (Array.isArray(data.queueItems) && data.queueItems.length > 0) {
+            return false;
+        }
+        return asCount(data.addedFiles) === 0;
+    } finally {
+        db.close();
+    }
+}
+
+function composerDraftHasUserText(db: DatabaseSync, composerId: string): boolean {
+    const row = db.prepare('SELECT value FROM cursorDiskKV WHERE key = ?').get(`composerDraft:${composerId}`) as
+        | { value?: unknown }
+        | undefined;
+    if (!row) {
+        return false;
+    }
+    const raw = asText(row.value);
+    const draft = parseJsonObject(raw);
+    if (!draft) {
+        return hasTrimmedText(raw);
+    }
+    return hasTrimmedText(draft.text) || richTextHasUserText(draft.richText);
+}
+
+function hasTrimmedText(value: unknown): boolean {
+    return typeof value === 'string' && value.trim().length > 0;
+}
+
+function richTextHasUserText(value: unknown): boolean {
+    if (typeof value !== 'string') {
+        return false;
+    }
+    const trimmed = value.trim();
+    if (!trimmed) {
+        return false;
+    }
+    try {
+        return jsonHasNonEmptyText(JSON.parse(trimmed) as unknown);
+    } catch {
+        return true;
+    }
+}
+
+function jsonHasNonEmptyText(value: unknown): boolean {
+    if (!value || typeof value !== 'object') {
+        return false;
+    }
+    if (Array.isArray(value)) {
+        return value.some(item => jsonHasNonEmptyText(item));
+    }
+    const record = value as Record<string, unknown>;
+    if (hasTrimmedText(record.text)) {
+        return true;
+    }
+    return Object.values(record).some(item => jsonHasNonEmptyText(item));
+}
+
+function asCount(value: unknown): number {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+        return value;
+    }
+    if (typeof value === 'bigint') {
+        return Number(value);
+    }
+    if (typeof value === 'string' && value.trim()) {
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : 0;
+    }
+    return 0;
 }
 
 function readConversationBubbleIds(db: DatabaseSync, composerId: string): string[] | undefined {
