@@ -212,14 +212,17 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       outline-offset: -1px;
     }
     .row.selected :is(.title.archived, .date, .more, .twist) { color: inherit; }
-    .row.child { padding-left: 24px; }
+    .row.child {
+      margin-left: 24px;
+      padding-left: 8px;
+    }
     .row.nested,
     .project-header.nested {
       margin-left: 24px;
       padding-left: 8px;
     }
     .row.child.nested {
-      margin-left: 40px;
+      margin-left: 48px;
       padding-left: 8px;
     }
     .project-header {

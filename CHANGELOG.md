@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Expanding a root row insets child rows, including their selection and hover background, to the same depth as nested project groups.
 - Pin or unpin multiple plans and chats, including nested rows, from the More Actions menu. Clicking a row opens it and selects it. Ctrl-click toggles rows, Shift-click selects a visible range, and Ctrl+Shift-click adds a range within one panel.
 - Mixed selections offer both Pin and Unpin. Each action changes only the applicable items. The selection stays after the menu closes, including after Pin or Unpin, while those items remain in the same list.
 - Sorting, opening a menu, collapsing or expanding a group or row, and resizing keep the selection. Starting a new search clears the selection. The project filter drops only items that leave the list. Switching between Plans and Chats clears the selection. Clicking empty list space or pressing Escape in the list clears it.
