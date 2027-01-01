@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Workspace and remote labels use a transparent background, an outline in the same color as the group name, and the same text size as the date.
 - Changing the search box, content search, Match Case, or Match Whole Word still refilters the list. Background updates, including plans and chats created in another window, refresh only the rows that changed.
 - Expanding a root row insets child rows, including their selection and hover background, to the same depth as nested project groups.
 - Pin or unpin multiple plans and chats, including nested rows, from the More Actions menu. Clicking a row opens it and selects it. Ctrl-click toggles rows, Shift-click selects a visible range, and Ctrl+Shift-click adds a range within one panel.

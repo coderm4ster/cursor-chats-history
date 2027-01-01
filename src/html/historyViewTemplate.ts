@@ -238,11 +238,12 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     .workspace-tag {
       flex-shrink: 0;
       padding: 0 5px;
+      border: 1px solid var(--vscode-descriptionForeground);
       border-radius: 8px;
-      font-size: 10px;
+      font-size: 11px;
       line-height: 16px;
-      color: var(--vscode-badge-foreground, var(--vscode-descriptionForeground));
-      background: var(--vscode-badge-background, transparent);
+      color: var(--vscode-descriptionForeground);
+      background: transparent;
     }
     .twist {
       width: 18px;
