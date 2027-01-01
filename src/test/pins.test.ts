@@ -3,13 +3,16 @@ import { describe, it } from 'node:test';
 import { buildCatalog } from '../model/catalog';
 import { filterCatalog, resolveFilterContext } from '../model/filter';
 import {
+    addPins,
     buildPinnedTree,
     defaultPinnedLayout,
     defaultPinnedUiState,
     normalizePinnedLayout,
     normalizePinnedUiState,
     normalizePins,
+    pinActionTargets,
     prunePins,
+    removePins,
 } from '../model/pins';
 import { ComposerHeaderRow, PlanFileRecord } from '../model/types';
 
@@ -99,6 +102,45 @@ describe('pin normalization', () => {
                 { kind: 'chat', id: 'chat-a' },
             ],
         );
+    });
+});
+
+describe('native menu actions', () => {
+    const context = {
+        webview: 'plansAndChatsView',
+        webviewSection: 'plansAndChatsItem',
+        plansAndChatsItemTargets: JSON.stringify([
+            { kind: 'chat', id: 'chat-a' },
+            { kind: 'plan', id: 'gone' },
+            { kind: 'chat', id: 'chat-a' },
+            { kind: 'plan', id: 'plan-b' },
+        ]),
+    };
+
+    it('rejects absent, malformed and unrelated menu data', () => {
+        const catalog = sampleCatalog();
+        for (const value of [undefined, {}, { ...context, webview: 'other' },
+            { ...context, webviewSection: 'sort' }, { ...context, plansAndChatsItemTargets: '[' }]) {
+            assert.deepEqual(pinActionTargets(value, catalog), []);
+        }
+    });
+
+    it('applies a mixed selection once and drops disappeared targets', () => {
+        const targets = pinActionTargets(context, sampleCatalog());
+        assert.deepEqual(targets.map(item => item.id), ['chat-a', 'plan-b']);
+        const pins = normalizePins([{ kind: 'plan', id: 'plan-a' }, targets[1], { kind: 'chat', id: 'chat-b' }]);
+        const added = addPins(pins, targets);
+        assert.deepEqual(added, [...pins, targets[0]]);
+        assert.deepEqual(addPins(added, targets), added);
+        const remaining = removePins(pins, targets);
+        assert.deepEqual(remaining, [pins[0], pins[2]]);
+        assert.deepEqual(removePins(remaining, targets), remaining);
+    });
+
+    it('keeps kinds distinct with matching colon-containing ids', () => {
+        const plan = { kind: 'plan', id: 'a:b' } as const;
+        const chat = { kind: 'chat', id: 'a:b' } as const;
+        assert.deepEqual(removePins(addPins([plan], [chat, plan]), [plan]), [chat]);
     });
 });
 

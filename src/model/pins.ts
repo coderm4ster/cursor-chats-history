@@ -100,6 +100,33 @@ export function isPinned(pins: readonly PinnedItem[], kind: PinnedItem['kind'], 
     return pins.some(pin => pin.kind === kind && pin.id === id);
 }
 
+export function pinActionTargets(context: unknown, catalog: Catalog): PinnedItem[] {
+    if (!context || typeof context !== 'object') {
+        return [];
+    }
+    const { webview, webviewSection, plansAndChatsItemTargets } = context as Record<string, unknown>;
+    if (webview !== 'plansAndChatsView' || webviewSection !== 'plansAndChatsItem'
+        || typeof plansAndChatsItemTargets !== 'string') {
+        return [];
+    }
+    let targets: unknown;
+    try {
+        targets = JSON.parse(plansAndChatsItemTargets);
+    } catch {
+        return [];
+    }
+    return prunePins(normalizePins(targets), catalog);
+}
+
+export function addPins(pins: readonly PinnedItem[], items: readonly PinnedItem[]): PinnedItem[] {
+    return normalizePins([...pins, ...items]);
+}
+
+export function removePins(pins: readonly PinnedItem[], items: readonly PinnedItem[]): PinnedItem[] {
+    const removed = new Set(items.map(item => pinKey(item.kind, item.id)));
+    return pins.filter(pin => !removed.has(pinKey(pin.kind, pin.id)));
+}
+
 export function buildPinnedTree(catalog: Catalog, pins: PinnedItem[]): TreeRoot[] {
     const planRoots = new Map(buildTree(catalog, 'plans').map(root => [root.id, root]));
     const chatRoots = new Map(buildTree(catalog, 'chats').map(root => [root.id, root]));

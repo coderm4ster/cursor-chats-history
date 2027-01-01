@@ -23,7 +23,7 @@ This extension only reads local Grok Build data. It does not upload chats or pla
 - Plan icons that show whether a plan is still in progress or completed
 - Colored icons: blue for chats, gray for archived chats, orange for open plans, and green for completed plans
 - Archived chat names are gray and struck through
-- Pin plans and chats from the row More Actions menu
+- Pin or unpin individual plans and chats or a selection of rows from the More Actions menu
 - A Pinned panel above the Plans and Chats list, shown only while at least one item is pinned
 - The Pinned panel lists plans and chats together, with the same project groups and its own sort
 - The project filter icon in the Plans and Chats view header applies to both the Pinned panel and the main list
@@ -50,7 +50,9 @@ grok-build --install-extension plans-and-chats-1.0.0.vsix
 3. Open the project filter from the folder icon in the Plans and Chats view header. The same filter applies to the Pinned panel and the Plans or Chats list. Open a sort list from the sort icon in the corresponding panel header. These open the editor context menu. The active choice is marked with a check icon. Right-clicking elsewhere in the panel does not open a menu.
 4. Type in the **Filter by title** box at the bottom of the panel. Turn on the content icon to also search plan text and chat message text. Title matches appear immediately; content matches are added while the search is running.
 5. Click a plan to open the `.plan.md` file in a new tab. Click a chat to reopen the conversation in a new tab. If that plan or chat is already open, the existing tab is focused. If no chat tab with content is open, the selected chat opens without an extra empty New Agent tab. A chat tab with typed request text stays open.
-6. Hover a plan or chat row and click the three-dot icon after the date. Choose **Pin** to add it to the Pinned panel, or **Unpin** to remove it. Nested rows can be pinned as well. The Pinned panel has its own sort and keeps the project group headers. Drag the splitter to resize the Pinned panel. Double-click the splitter to restore automatic height.
+6. Click a row to open it and select it. **Ctrl-click** toggles individual rows without opening them, **Shift-click** selects a range of visible rows, and **Ctrl+Shift-click** adds a range. Nested rows count too. Selecting in one panel clears the selection in the other. Sorting, opening a sort or item menu, collapsing or expanding a group or row, and resizing keep the selection. Starting a new search clears the selection. The project filter keeps selected items that still belong to the list. Switching between Plans and Chats clears the selection. The panel header shows how many items are selected, such as `2 selected`, with a clear icon that removes the whole selection. Click the empty list background, or press **Escape** while the list is focused, to clear the selection.
+7. Click the three dots after a row's date to pin or unpin it. For a group, open the menu on any selected row. Pin and Unpin apply to every selected item in that panel, including items hidden inside a collapsed group or row. If the selection is mixed, **Pin** adds only unpinned items and **Unpin** removes only pinned items. The selection stays after the menu closes, including after Pin or Unpin, as long as those items remain in the same list.
+8. The Pinned panel has its own sort and keeps the project group headers. Drag the splitter to resize the Pinned panel. Double-click the splitter to restore automatic height.
 
 By default the list is scoped to the open project or workspace. The filter label is the project or workspace name. The global **All projects** filter is never the default. A single open project appears as its own group. In a multi-root workspace, the workspace group contains its own items and the member projects as indented groups.
 

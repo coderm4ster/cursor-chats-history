@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- Plans and chats can be pinned from the row More Actions menu. Nested rows can be pinned as well.
+- Pin or unpin multiple plans and chats, including nested rows, from the More Actions menu. Clicking a row opens it and selects it. Ctrl-click toggles rows, Shift-click selects a visible range, and Ctrl+Shift-click adds a range within one panel.
+- Mixed selections offer both Pin and Unpin. Each action changes only the applicable items. The selection stays after the menu closes, including after Pin or Unpin, while those items remain in the same list.
+- Sorting, opening a menu, collapsing or expanding a group or row, and resizing keep the selection. Starting a new search clears the selection. The project filter drops only items that leave the list. Switching between Plans and Chats clears the selection. Clicking empty list space or pressing Escape in the list clears it.
+- The active panel header shows the selection count, such as `2 selected`, and a clear icon that removes the whole selection, including items hidden in a collapsed group or row.
+- Pin and Unpin from a selected row apply to every selected item in that panel, including items hidden inside a collapsed group or row.
 - Pinned items appear in a Pinned panel above the Plans and Chats list. The panel is hidden until at least one item is pinned.
 - The Pinned panel lists plans and chats together, with project group headers and its own sort. It has no search box.
 - The project filter icon is in the Plans and Chats view header and applies to both the Pinned panel and the main list. The filter and sort lists open as the editor context menu. The active choice shows a check icon, and the other choices keep the same label alignment.

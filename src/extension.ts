@@ -27,8 +27,8 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.window.registerWebviewViewProvider('plansAndChatsView', provider, {
             webviewOptions: { retainContextWhenHidden: true },
         }),
-        vscode.commands.registerCommand('plansAndChats.pin', () => provider.pinPendingItem()),
-        vscode.commands.registerCommand('plansAndChats.unpin', () => provider.unpinPendingItem()),
+        vscode.commands.registerCommand('plansAndChats.pin', arg => provider.applyPinAction('pin', arg)),
+        vscode.commands.registerCommand('plansAndChats.unpin', arg => provider.applyPinAction('unpin', arg)),
         ...commands.flatMap(([command, handler]) => [
             vscode.commands.registerCommand(command, handler),
             vscode.commands.registerCommand(`${command}.checked`, handler),

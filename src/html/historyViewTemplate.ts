@@ -1,3 +1,5 @@
+import { createHistorySelection } from './historySelection';
+
 export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -99,8 +101,13 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       display: flex;
       align-items: center;
       gap: 2px;
-      flex: 0 0 auto;
+      flex: 0 1 auto;
+      min-width: 0;
       margin-left: auto;
+    }
+    .toolbar-actions button,
+    .toolbar-actions .icon-select {
+      flex: 0 0 auto;
     }
     .toolbar-actions button,
     .search input,
@@ -111,6 +118,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     .toolbar-actions button,
     .search button,
     .search-clear,
+    .selection-clear,
     .more {
       display: inline-flex;
       align-items: center;
@@ -127,12 +135,14 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     .toolbar-actions button:hover,
     .search button:hover,
     .search-clear:hover,
+    .selection-clear:hover,
     .more:hover {
       background: var(--vscode-toolbar-hoverBackground);
     }
     .toolbar-actions button svg,
     .search button svg,
     .search-clear svg,
+    .selection-clear svg,
     .more svg {
       width: 16px;
       height: 16px;
@@ -171,6 +181,10 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       overflow: auto;
       padding: 4px 0 8px;
     }
+    .list:focus,
+    .list:focus-visible {
+      outline: none;
+    }
     .empty, .error {
       padding: 12px;
       color: var(--vscode-descriptionForeground);
@@ -186,6 +200,18 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       cursor: pointer;
     }
     .row:hover { background: var(--vscode-list-hoverBackground); }
+    .row.selected {
+      background: var(--vscode-list-activeSelectionBackground, var(--vscode-list-inactiveSelectionBackground));
+      color: var(--vscode-list-activeSelectionForeground, var(--vscode-foreground));
+      box-shadow: inset 3px 0 currentColor;
+    }
+    .row.selected:hover {
+      background: var(--vscode-list-hoverBackground);
+      color: var(--vscode-list-hoverForeground, var(--vscode-foreground));
+      outline: 1px solid var(--vscode-contrastActiveBorder, currentColor);
+      outline-offset: -1px;
+    }
+    .row.selected :is(.title.archived, .date, .more, .twist) { color: inherit; }
     .row.child { padding-left: 24px; }
     .row.nested,
     .project-header.nested {
@@ -259,6 +285,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       padding: 0;
     }
     .row:hover .more,
+    .row.selected .more,
     .row:focus-within .more {
       display: inline-flex;
     }
@@ -287,6 +314,10 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       border: 1px solid var(--vscode-input-border, transparent);
       padding: 4px 6px;
     }
+    .search input:focus,
+    .search input:focus-visible {
+      outline: none;
+    }
     .search-field.has-spinner input { padding-right: 22px; }
     .search-field.has-clear input { padding-right: 24px; }
     .search-field.has-spinner.has-clear input { padding-right: 42px; }
@@ -299,6 +330,27 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       height: 20px;
     }
     .search-clear[hidden] { display: none; }
+    .selection-status {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      min-width: 0;
+      margin-right: 6px;
+      color: var(--vscode-descriptionForeground);
+      font-weight: 400;
+    }
+    .selection-status[hidden] { display: none; }
+    .selection-count {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .toolbar-actions .selection-clear {
+      flex: 0 0 auto;
+      width: 20px;
+      height: 20px;
+    }
     .search-spinner-slot {
       position: absolute;
       right: 4px;
@@ -323,6 +375,12 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
           <span id="pinnedViewTitleText" class="viewTitleText">Loading…</span>
         </div>
         <div class="toolbar-actions">
+          <span id="pinnedSelectionStatus" class="selection-status" hidden>
+            <span id="pinnedSelectionCount" class="selection-count"></span>
+            <button id="pinnedClearSelection" class="selection-clear" type="button" title="Clear selection" aria-label="Clear selection">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+            </button>
+          </span>
           <span class="icon-select">
             <button id="pinnedSortButton" type="button" title="Modified (newest)" aria-label="Modified (newest)" data-vscode-context='{"webviewSection":"plansAndChatsPinnedSort","plansAndChatsPinnedSort":"modified-desc","preventDefaultContextMenuItems":true}'>
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4 3v10M2.5 11.5 4 13l1.5-1.5M8 4.5h6M8 8h4.5M8 11.5h3"/></svg>
@@ -331,7 +389,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         </div>
       </div>
     </div>
-    <div id="pinnedList" class="list"></div>
+    <div id="pinnedList" class="list" tabindex="-1"></div>
   </div>
   <div id="splitter" class="splitter" role="separator" aria-orientation="horizontal" hidden>
     <span class="splitter-handle" aria-hidden="true"></span>
@@ -344,6 +402,12 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
           <span id="viewTitleText" class="viewTitleText">Loading…</span>
         </div>
         <div class="toolbar-actions">
+          <span id="selectionStatus" class="selection-status" hidden>
+            <span id="selectionCount" class="selection-count"></span>
+            <button id="clearSelection" class="selection-clear" type="button" title="Clear selection" aria-label="Clear selection">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+            </button>
+          </span>
           <button id="viewToggle" type="button" title="Switch to Chats" aria-label="Switch to Chats"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg></button>
           <span class="icon-select">
             <button id="sortButton" type="button" title="Modified (newest)" aria-label="Modified (newest)" data-vscode-context='{"webviewSection":"plansAndChatsSort","plansAndChatsSortView":"plans","plansAndChatsSort":"modified-desc","preventDefaultContextMenuItems":true}'>
@@ -353,7 +417,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         </div>
       </div>
     </div>
-    <div id="list" class="list"></div>
+    <div id="list" class="list" tabindex="-1"></div>
     <div class="search">
       <div class="search-field" id="searchField">
         <input id="search" type="text" placeholder="Filter by title" />
@@ -379,6 +443,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
   </div>
   <script nonce="{{NONCE}}">
     const vscode = acquireVsCodeApi();
+    const selection = (${createHistorySelection.toString()})();
     const saved = vscode.getState() || {};
     const state = {
       view: 'plans',
@@ -442,9 +507,16 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     const viewToggleBtn = document.getElementById('viewToggle');
     const sortButton = document.getElementById('sortButton');
     const pinnedSortButton = document.getElementById('pinnedSortButton');
+    const selectionStatusEl = document.getElementById('selectionStatus');
+    const selectionCountEl = document.getElementById('selectionCount');
+    const clearSelectionBtn = document.getElementById('clearSelection');
+    const pinnedSelectionStatusEl = document.getElementById('pinnedSelectionStatus');
+    const pinnedSelectionCountEl = document.getElementById('pinnedSelectionCount');
+    const pinnedClearSelectionBtn = document.getElementById('pinnedClearSelection');
     let searchTimer;
     let searchTouched = false;
     let lastHydratedView;
+    let lastPostedSearch;
     let hydrated = false;
 
     const main = {
@@ -461,6 +533,8 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       viewTitleTextEl,
       loadSpinnerEl,
       sortButton,
+      selectionStatusEl,
+      selectionCountEl,
     };
     const pinnedPanel = {
       id: 'pinned',
@@ -469,6 +543,8 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       viewTitleTextEl: pinnedViewTitleTextEl,
       loadSpinnerEl: pinnedLoadSpinnerEl,
       sortButton: pinnedSortButton,
+      selectionStatusEl: pinnedSelectionStatusEl,
+      selectionCountEl: pinnedSelectionCountEl,
     };
 
     new ResizeObserver(() => {
@@ -506,7 +582,16 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       render();
     }
 
+    function postedSearch() {
+      return String(state.search || '').trim();
+    }
+
     function postUi() {
+      const nextSearch = postedSearch();
+      if (lastPostedSearch !== undefined && nextSearch && nextSearch !== lastPostedSearch) {
+        clearSelection();
+      }
+      lastPostedSearch = nextSearch;
       vscode.postMessage({
         type: 'uiChanged',
         view: state.view,
@@ -567,6 +652,9 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
 
     function switchView(view) {
       const viewChanged = view !== state.view;
+      if (viewChanged) {
+        selection.clear();
+      }
       rememberCurrentSort();
       state.view = view;
       applyRememberedSort();
@@ -605,6 +693,12 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       syncSortMenuContext(pinnedPanel);
       openNativeMenu(pinnedSortButton, event);
     });
+    clearSelectionBtn.addEventListener('click', () => {
+      clearSelection();
+    });
+    pinnedClearSelectionBtn.addEventListener('click', () => {
+      clearSelection();
+    });
     searchEl.addEventListener('input', () => {
       applySearch(searchEl.value, false);
     });
@@ -633,6 +727,10 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       if (message.type === 'hydrate') {
         const incomingSearch = message.state && typeof message.state.search === 'string' ? message.state.search : '';
         if (!(searchTouched && incomingSearch !== searchEl.value)) {
+          const incomingView = (message.state && message.state.view) || state.view;
+          if (incomingView !== state.view) {
+            selection.clear();
+          }
           const projectExpanded = state.projectExpanded;
           Object.assign(state, message.state || {});
           state.roots = message.roots || [];
@@ -674,6 +772,9 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
             mode: message.pinnedLayout.mode === 'manual' ? 'manual' : 'auto',
             height: typeof message.pinnedLayout.height === 'number' ? message.pinnedLayout.height : 0,
           };
+        }
+        if (!hydrated) {
+          lastPostedSearch = postedSearch();
         }
         hydrated = true;
         render();
@@ -787,6 +888,9 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       if (showPinned) {
         renderPanel(pinnedPanel);
       }
+      selection.reconcile(main.id, visibleRows(main), panelItems(main), state.contentSearchPending);
+      selection.reconcile(pinnedPanel.id, showPinned ? visibleRows(pinnedPanel) : [], showPinned ? panelItems(pinnedPanel) : []);
+      paintSelection();
       applyPinnedLayout();
     }
 
@@ -823,7 +927,8 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       syncTitleTooltips(panel.listEl);
     }
 
-    function renderGroup(panel, group, nested) {
+    function renderGroup(panel, group, nested, parents = []) {
+      const path = [...parents, group.id];
       const wrap = document.createElement('div');
       const expanded = panel.state.projectExpanded[group.id] !== false;
       const header = document.createElement('div');
@@ -843,23 +948,25 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
         header.appendChild(tag);
       }
       header.appendChild(dateEl(group.modifiedAt));
-      header.addEventListener('click', () => {
+      header.addEventListener('click', event => {
+        if (event.ctrlKey || event.shiftKey) return;
         panel.state.projectExpanded[group.id] = !expanded;
         persistAndRender();
       });
       wrap.appendChild(header);
       if (expanded) {
         for (const root of group.roots || []) {
-          wrap.appendChild(renderRoot(panel, root, nested));
+          wrap.appendChild(renderRoot(panel, root, nested, path));
         }
         for (const childGroup of group.groups || []) {
-          wrap.appendChild(renderGroup(panel, childGroup, true));
+          wrap.appendChild(renderGroup(panel, childGroup, true, path));
         }
       }
       return wrap;
     }
 
-    function renderRoot(panel, root, nested) {
+    function renderRoot(panel, root, nested, groups = []) {
+      const path = [groups, root.kind, root.id];
       const wrap = document.createElement('div');
       const row = document.createElement('div');
       row.className = nested ? 'row nested' : 'row';
@@ -868,8 +975,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       row.appendChild(iconFor(root));
       row.appendChild(titleEl(root.title, root.kind === 'chat' && root.archived));
       row.appendChild(dateEl(root.modifiedAt));
-      row.appendChild(moreButton(root));
-      row.addEventListener('click', event => {
+      bindRow(panel, row, root, path, event => {
         if (event.target.closest('.twist') && root.children.length) {
           panel.state.expanded[root.kind + ':' + root.id] = !expanded;
           persistAndRender();
@@ -880,42 +986,113 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       wrap.appendChild(row);
       if (expanded) {
         for (const child of root.children) {
-          wrap.appendChild(renderChild(child, nested));
+          wrap.appendChild(renderChild(panel, child, nested, path));
         }
       }
       return wrap;
     }
 
-    function renderChild(child, nested) {
+    function renderChild(panel, child, nested, path) {
       const row = document.createElement('div');
       row.className = nested ? 'row child nested' : 'row child';
       row.appendChild(twist(''));
       row.appendChild(iconFor(child));
       row.appendChild(titleEl(child.title, child.kind === 'chat' && child.archived));
       row.appendChild(dateEl(child.modifiedAt));
-      row.appendChild(moreButton(child));
-      row.addEventListener('click', () => {
+      bindRow(panel, row, child, [...path, child.kind, child.id], () => {
         vscode.postMessage({ type: 'open', kind: child.kind, id: child.id, uri: child.uri });
       });
       return row;
     }
 
-    function moreButton(item) {
+    function visibleRows(panel) {
+      return Array.from(panel.listEl.querySelectorAll('.row[data-kind]'), row => row.dataset);
+    }
+
+    function panelItems(panel) {
+      const items = [];
+      for (const root of panel.state.roots || []) {
+        items.push(root);
+        for (const child of root.children || []) {
+          items.push(child);
+        }
+      }
+      return items;
+    }
+
+    function paintSelection() {
+      const changed = [];
+      for (const panel of [main, pinnedPanel]) {
+        for (const row of panel.listEl.querySelectorAll('.row[data-kind]')) {
+          const active = selection.selected(panel.id, row.dataset);
+          if (row.classList.contains('selected') !== active) {
+            row.classList.toggle('selected', active);
+            changed.push(row);
+          }
+        }
+        const count = selection.count(panel.id);
+        panel.selectionStatusEl.hidden = count === 0;
+        if (count > 0) {
+          panel.selectionCountEl.textContent = count + ' selected';
+        }
+      }
+      changed.forEach(syncTitleTooltips);
+    }
+
+    function clearSelection() {
+      if (selection.clear()) paintSelection();
+    }
+
+    function bindRow(panel, row, item, path, onClick) {
+      row.dataset.kind = item.kind;
+      row.dataset.id = item.id;
+      row.dataset.occurrence = JSON.stringify(path);
+      row.appendChild(moreButton());
+      row.addEventListener('click', event => {
+        const expandOnly = !event.ctrlKey && !event.shiftKey
+          && Boolean(event.target.closest('.twist') && row.querySelector('.twist')?.textContent);
+        if (event.ctrlKey || event.shiftKey) {
+          event.preventDefault();
+        }
+        panel.listEl.focus({ preventScroll: true });
+        if (!expandOnly) {
+          const rows = visibleRows(panel);
+          if (panel.id === 'main' && state.contentSearchPending) {
+            selection.reconcile(panel.id, rows, panelItems(panel));
+          }
+          selection.select(panel.id, rows, row.dataset, event);
+          paintSelection();
+        }
+        if (!event.ctrlKey && !event.shiftKey) {
+          onClick(event);
+        }
+      });
+      row.addEventListener('contextmenu', () => {
+        const rows = visibleRows(panel);
+        const items = panelItems(panel);
+        if (panel.id === 'main' && state.contentSearchPending && !selection.selected(panel.id, row.dataset)) {
+          selection.reconcile(panel.id, rows, items);
+        }
+        const targets = selection.openMenu(panel.id, rows, row.dataset, items);
+        row.dataset.vscodeContext = JSON.stringify({
+          webviewSection: 'plansAndChatsItem',
+          plansAndChatsItemTargets: JSON.stringify(targets),
+          plansAndChatsCanPin: targets.some(target => !isPinnedItem(target.kind, target.id)),
+          plansAndChatsCanUnpin: targets.some(target => isPinnedItem(target.kind, target.id)),
+          preventDefaultContextMenuItems: true,
+        });
+        paintSelection();
+      });
+    }
+
+    function moreButton() {
       const button = document.createElement('button');
       button.className = 'more';
       button.type = 'button';
       button.title = 'More Actions';
       button.setAttribute('aria-label', 'More Actions');
-      button.dataset.vscodeContext = JSON.stringify({
-        webviewSection: 'plansAndChatsItem',
-        plansAndChatsItemPinned: isPinnedItem(item.kind, item.id),
-        preventDefaultContextMenuItems: true,
-      });
       button.innerHTML = moreIcon();
-      button.addEventListener('click', event => {
-        vscode.postMessage({ type: 'itemMenu', kind: item.kind, id: item.id });
-        openNativeMenu(button, event);
-      });
+      button.addEventListener('click', event => openNativeMenu(button, event));
       return button;
     }
 
@@ -1083,6 +1260,22 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       postLayout();
     });
 
+    function bindListClear(list) {
+      list.addEventListener('click', event => {
+        if (event.button !== 0 || event.ctrlKey || event.shiftKey || event.target.closest('.row')) {
+          return;
+        }
+        clearSelection();
+      });
+      list.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+          clearSelection();
+        }
+      });
+    }
+    bindListClear(listEl);
+    bindListClear(pinnedListEl);
+    window.addEventListener('pagehide', clearSelection);
     vscode.postMessage({ type: 'ready' });
   </script>
 </body>

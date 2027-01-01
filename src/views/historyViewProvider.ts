@@ -17,13 +17,15 @@ import {
     textMatches,
 } from '../model/filter';
 import {
+    addPins,
     buildPinnedTree,
-    isPinned,
     normalizePinnedLayout,
     normalizePinnedUiState,
     normalizePins,
+    pinActionTargets,
     pinKey,
     prunePins,
+    removePins,
 } from '../model/pins';
 import { groupRootsForAllProjects, groupRootsForOpenWorkspace } from '../model/group';
 import {
@@ -70,7 +72,6 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
     private pinnedUi: PinnedUiState;
     private pins: PinnedItem[];
     private pinnedLayout: PinnedLayout;
-    private pendingItem: PinnedItem | undefined;
     private error = '';
     private refreshTimer: NodeJS.Timeout | undefined;
     private watchers: vscode.Disposable[] = [];
@@ -177,22 +178,16 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
         await this.applyPinnedUi({ ...this.pinnedUi, sortField, sortDirection });
     }
 
-    async pinPendingItem(): Promise<void> {
-        const target = this.validPendingItem();
-        if (!target || isPinned(this.pins, target.kind, target.id)) {
+    applyPinAction(action: 'pin' | 'unpin', context: unknown): void {
+        const targets = pinActionTargets(context, this.catalog);
+        if (!targets.length) {
             return;
         }
-        this.pins = [...this.pins, target];
-        this.savePins();
-        this.beginHydrate();
-    }
-
-    async unpinPendingItem(): Promise<void> {
-        const target = this.validPendingItem();
-        if (!target || !isPinned(this.pins, target.kind, target.id)) {
+        const next = action === 'pin' ? addPins(this.pins, targets) : removePins(this.pins, targets);
+        if (next.length === this.pins.length) {
             return;
         }
-        this.pins = this.pins.filter(pin => pinKey(pin.kind, pin.id) !== pinKey(target.kind, target.id));
+        this.pins = next;
         this.savePins();
         this.beginHydrate();
     }
@@ -265,9 +260,6 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
                 void this.saveQueue;
                 break;
             }
-            case 'itemMenu':
-                this.pendingItem = this.parsePinnedItem(message);
-                break;
             case 'pinnedLayoutChanged':
                 this.pinnedLayout = normalizePinnedLayout(message);
                 this.saveQueue = this.saveQueue
@@ -614,22 +606,6 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
             .then(() => this.context.workspaceState.update(PINS_KEY, snapshot))
             .then(() => undefined, () => undefined);
         void this.saveQueue;
-    }
-
-    private parsePinnedItem(message: Record<string, unknown>): PinnedItem | undefined {
-        const pins = normalizePins([{ kind: message.kind, id: message.id }]);
-        return pins[0];
-    }
-
-    private validPendingItem(): PinnedItem | undefined {
-        const target = this.pendingItem;
-        if (!target) {
-            return undefined;
-        }
-        const exists = target.kind === 'plan'
-            ? this.catalog.plans.some(plan => plan.id === target.id)
-            : this.catalog.chats.some(chat => chat.id === target.id);
-        return exists ? target : undefined;
     }
 
     private startWatching(): void {

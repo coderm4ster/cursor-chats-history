@@ -518,13 +518,13 @@
         },
         {
           "command": "plansAndChats.pin",
-          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsItem' && plansAndChatsItemPinned != true",
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsItem' && plansAndChatsCanPin",
           "group": "pin@1"
         },
         {
           "command": "plansAndChats.unpin",
-          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsItem' && plansAndChatsItemPinned == true",
-          "group": "pin@1"
+          "when": "webviewId == 'plansAndChatsView' && webviewSection == 'plansAndChatsItem' && plansAndChatsCanUnpin",
+          "group": "pin@2"
         }
       ],
       "view/title": [
@@ -572,7 +572,7 @@
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "test": "npm run compile && node --test out/test/catalog.test.js out/test/db-parse.test.js out/test/filter-sort.test.js out/test/frontmatter.test.js out/test/group.test.js out/test/open.test.js out/test/workspaces.test.js out/test/pins.test.js",
+    "test": "npm run compile && node --test out/test/catalog.test.js out/test/db-parse.test.js out/test/filter-sort.test.js out/test/frontmatter.test.js out/test/group.test.js out/test/open.test.js out/test/workspaces.test.js out/test/pins.test.js out/test/historySelection.test.js",
     "package": "vsce package"
   },
   "devDependencies": {
