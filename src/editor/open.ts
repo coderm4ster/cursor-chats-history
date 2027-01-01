@@ -44,16 +44,25 @@ export async function openEditorChat(
     }
 
     // Chat tabs live in a chat-only editor part that vscode.window.tabGroups omits.
-    // composer.openComposer also hands off to chats.open, which replaces the current chat tab
-    // and ignores openInNewTab. inOwnDesign skips that handoff so openInNewTab can keep the
-    // existing chat tab and open this chat beside it. If the chat is already open, the same
-    // call focuses that tab.
-    // When no content-bearing chat is open, skip inOwnDesign so the native path can open the
-    // selected chat before the panel appears. That avoids the recovery New Agent tab. A draft
-    // with typed request text counts as content, so that tab stays open.
+    // The decision uses Composer ids, not tabGroups. When the list is known and no
+    // content-bearing chat is open, a parameterless open lets the native path open the
+    // selected chat before the panel appears and avoids a recovery New Agent tab.
+    // A draft with typed request text counts as content, so that tab stays open.
+    // When a content-bearing chat is open, openInNewTab keeps the existing tab and
+    // opens this chat beside it. Omitting inOwnDesign lets chats.open activate the
+    // target before the panel is shown. If the chat is already open, the same call
+    // focuses that tab. If listing open chats fails, keep the conservative inOwnDesign
+    // path so an existing chat tab is not replaced.
     const openIds = await readOpenComposerIds(executeCommand);
     if (openIds && !(await hasContentChatTab(openIds, host.isUnusedEmptyChat ?? isUnusedEmptyChat))) {
         await executeCommand('composer.openComposer', composerId);
+        return;
+    }
+
+    if (openIds) {
+        await executeCommand('composer.openComposer', composerId, {
+            openInNewTab: true,
+        });
         return;
     }
 

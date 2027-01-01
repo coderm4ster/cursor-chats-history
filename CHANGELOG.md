@@ -23,6 +23,7 @@
 - Text in the history panel can no longer be selected, except in the search box.
 - Archived chat names are struck through.
 - Opening a chat when no content-bearing chat tab is open no longer also opens an empty New Agent tab. A chat tab with typed request text stays open, including after the window is reopened.
+- Opening a chat while the chat panel is closed shows the selected chat tab focused when the panel appears. Previously open content tabs and a typed draft stay open.
 
 ## 1.0.1
 
