@@ -572,7 +572,7 @@
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "test": "npm run compile && node --test out/test/catalog.test.js out/test/db-parse.test.js out/test/filter-sort.test.js out/test/frontmatter.test.js out/test/group.test.js out/test/open.test.js out/test/workspaces.test.js out/test/pins.test.js out/test/historySelection.test.js",
+    "test": "npm run compile && node --test out/test/catalog.test.js out/test/db-parse.test.js out/test/filter-sort.test.js out/test/frontmatter.test.js out/test/group.test.js out/test/open.test.js out/test/workspaces.test.js out/test/pins.test.js out/test/historySelection.test.js out/test/snapshot.test.js out/test/historyListDiff.test.js",
     "package": "vsce package"
   },
   "devDependencies": {

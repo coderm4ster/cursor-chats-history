@@ -37,6 +37,12 @@ import {
 } from '../model/project';
 import { sortRoots } from '../model/sort';
 import {
+    PublishedSnapshot,
+    sameSearchCriteria,
+    searchCriteria,
+    snapshotsEqual,
+} from '../model/snapshot';
+import {
     Catalog,
     EditorSnapshot,
     GroupMode,
@@ -57,11 +63,18 @@ const PINS_KEY = 'plansAndChats.pins';
 const PINNED_UI_KEY = 'plansAndChats.pinnedUi';
 const PINNED_LAYOUT_KEY = 'plansAndChats.pinnedLayout';
 
+type ListUpdate = 'replace' | 'patch';
+
 interface PanelHydrate {
     roots: TreeRoot[];
     groups: ReturnType<typeof groupRootsForAllProjects>;
     groupMode: GroupMode;
     contentSearchPending: boolean;
+}
+
+interface RefreshOptions {
+    forcePublish?: boolean;
+    replace?: boolean;
 }
 
 export class HistoryViewProvider implements vscode.WebviewViewProvider {
@@ -84,15 +97,34 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
     private lastPinned: PanelHydrate = { roots: [], groups: [], groupMode: 'flat', contentSearchPending: false };
     private mainReady = false;
     private pinnedReady = false;
+    private lastPublished: PublishedSnapshot | undefined;
+    private lastPublishedPins: PinnedItem[] = [];
+    private listUpdate: ListUpdate = 'replace';
+    private nextRefreshReplace = false;
+    private lastMainSearch = searchCriteria({
+        view: 'plans',
+        filterMode: 'current',
+        search: '',
+        searchContent: false,
+        matchCase: false,
+        matchWholeWord: false,
+    });
+    private lastMainMatchKeys = new Set<string>();
+    private lastMainRejectedKeys = new Set<string>();
+    private lastMainSearchComplete = false;
+    private lastMainRootMeta = new Map<string, { modifiedAt: number; content: string }>();
+    private lastMainSearchKnown = false;
 
     constructor(private readonly context: vscode.ExtensionContext) {
         this.ui = this.readState();
         this.pinnedUi = this.readPinnedUi();
         this.pins = this.readPins();
         this.pinnedLayout = this.readPinnedLayout();
+        this.lastMainSearch = searchCriteria(this.ui);
         this.syncMenuContext();
         this.context.subscriptions.push(
             vscode.workspace.onDidChangeWorkspaceFolders(() => {
+                this.nextRefreshReplace = true;
                 if (!this.view?.visible) {
                     return;
                 }
@@ -134,9 +166,9 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
         }
     }
 
-    async refresh(): Promise<void> {
-        this.contentSearchGeneration += 1;
-        this.pinnedContentSearchGeneration += 1;
+    async refresh(options: RefreshOptions = {}): Promise<void> {
+        const previousError = this.error;
+        const previousPins = this.pins;
         try {
             const snapshot = await readEditorSnapshot();
             const planFiles = await collectPlanFiles(snapshot.planRegistry);
@@ -154,12 +186,36 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
             this.error = error instanceof Error ? error.message : String(error);
         }
         this.pruneStoredPins();
+        const published: PublishedSnapshot = {
+            catalog: this.catalog,
+            memberships: this.memberships,
+            filterContext: this.currentFilterContext(),
+            error: this.error,
+        };
+        const pinsChanged = !samePins(previousPins, this.pins) || !samePins(this.lastPublishedPins, this.pins);
+        const unchanged = Boolean(
+            this.lastPublished
+            && snapshotsEqual(this.lastPublished, published)
+            && !pinsChanged,
+        );
+        if (!options.forcePublish && this.mainReady && this.pinnedReady && unchanged) {
+            return;
+        }
+        const errorChanged = previousError !== this.error;
+        this.lastPublished = published;
+        this.lastPublishedPins = this.pins;
+        const replace = options.replace === true
+            || options.forcePublish === true
+            || this.nextRefreshReplace
+            || !this.mainReady
+            || errorChanged;
+        this.nextRefreshReplace = false;
+        this.listUpdate = replace ? 'replace' : 'patch';
         this.beginHydrate();
     }
 
     async setFilterMode(filterMode: FilterMode): Promise<void> {
         await this.applyUi({ ...this.ui, filterMode });
-        this.beginPinnedHydrate();
     }
 
     async setSort(sortField: SortField, sortDirection: SortDirection): Promise<void> {
@@ -188,8 +244,10 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
             return;
         }
         this.pins = next;
+        this.lastPublishedPins = this.pins;
         this.savePins();
-        this.beginHydrate();
+        this.listUpdate = 'patch';
+        this.beginPinnedHydrate();
     }
 
     private syncMenuContext(): void {
@@ -200,25 +258,29 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
     }
 
     private async applyUi(next: UiState): Promise<void> {
-        this.contentSearchGeneration += 1;
+        const previous = this.ui;
         this.ui = this.normalizeUi(next);
         this.syncMenuContext();
         const snapshot = this.ui;
         this.saveQueue = this.saveQueue
             .then(() => this.context.workspaceState.update(STATE_KEY, snapshot))
             .then(() => undefined, () => undefined);
+        this.listUpdate = this.replaceForUi(previous, this.ui);
         this.beginMainHydrate();
+        if (previous.filterMode !== this.ui.filterMode) {
+            this.beginPinnedHydrate();
+        }
         void this.saveQueue;
     }
 
     private async applyPinnedUi(next: PinnedUiState): Promise<void> {
-        this.pinnedContentSearchGeneration += 1;
         this.pinnedUi = normalizePinnedUiState(next);
         this.syncMenuContext();
         const snapshot = this.pinnedUi;
         this.saveQueue = this.saveQueue
             .then(() => this.context.workspaceState.update(PINNED_UI_KEY, snapshot))
             .then(() => undefined, () => undefined);
+        this.listUpdate = 'patch';
         this.beginPinnedHydrate();
         void this.saveQueue;
     }
@@ -226,36 +288,32 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
     private async onMessage(message: Record<string, unknown>): Promise<void> {
         switch (message.type) {
             case 'ready':
-                await this.refresh();
+                await this.refresh({ forcePublish: true, replace: true });
                 break;
             case 'uiChanged': {
-                this.contentSearchGeneration += 1;
-                const generation = this.contentSearchGeneration;
+                const previous = this.ui;
                 this.ui = this.normalizeUi(message);
                 this.syncMenuContext();
                 const snapshot = this.ui;
                 this.saveQueue = this.saveQueue
                     .then(() => this.context.workspaceState.update(STATE_KEY, snapshot))
                     .then(() => undefined, () => undefined);
-                if (generation !== this.contentSearchGeneration) {
-                    return;
-                }
+                this.listUpdate = this.replaceForUi(previous, this.ui);
                 this.beginMainHydrate();
+                if (previous.filterMode !== this.ui.filterMode) {
+                    this.beginPinnedHydrate();
+                }
                 void this.saveQueue;
                 break;
             }
             case 'pinnedUiChanged': {
-                this.pinnedContentSearchGeneration += 1;
-                const generation = this.pinnedContentSearchGeneration;
                 this.pinnedUi = normalizePinnedUiState(message);
                 this.syncMenuContext();
                 const snapshot = this.pinnedUi;
                 this.saveQueue = this.saveQueue
                     .then(() => this.context.workspaceState.update(PINNED_UI_KEY, snapshot))
                     .then(() => undefined, () => undefined);
-                if (generation !== this.pinnedContentSearchGeneration) {
-                    return;
-                }
+                this.listUpdate = 'patch';
                 this.beginPinnedHydrate();
                 void this.saveQueue;
                 break;
@@ -271,6 +329,13 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
                 await this.openItem(message);
                 break;
         }
+    }
+
+    private replaceForUi(previous: UiState, next: UiState): ListUpdate {
+        if (previous.view !== next.view || previous.filterMode !== next.filterMode) {
+            return 'replace';
+        }
+        return sameSearchCriteria(previous, next) ? 'patch' : 'replace';
     }
 
     private beginHydrate(): void {
@@ -296,15 +361,33 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
         const sorted = this.sortedRoots();
         const query = this.ui.search.trim();
         const options = { matchCase: this.ui.matchCase, matchWholeWord: this.ui.matchWholeWord };
+        const sameCriteria = this.lastMainSearchKnown && sameSearchCriteria(this.lastMainSearch, this.ui);
         if (this.error || !this.ui.searchContent || !query) {
-            this.sendMainHydrate(searchRoots(sorted, this.ui.search, undefined, options), false);
+            const roots = searchRoots(sorted, this.ui.search, undefined, options);
+            this.rememberMainSearch(sorted, roots, true);
+            this.sendMainHydrate(roots, false);
             return;
         }
 
+        if (!sameCriteria || this.listUpdate === 'replace') {
+            await this.publishReplaceSearch(generation, sorted, query, options);
+            return;
+        }
+
+        await this.publishPatchSearch(generation, sorted, query, options);
+    }
+
+    private async publishReplaceSearch(
+        generation: number,
+        sorted: TreeRoot[],
+        query: string,
+        options: { matchCase: boolean; matchWholeWord: boolean },
+    ): Promise<void> {
         const matched = new Map<string, TreeRoot>();
         for (const root of searchRoots(sorted, this.ui.search, undefined, options)) {
             matched.set(contentKey(root.kind, root.id), root);
         }
+        this.rememberMainSearch(sorted, this.matchedRoots(sorted, matched), false);
         this.sendMainHydrate(this.matchedRoots(sorted, matched), true);
 
         for (const root of sorted) {
@@ -321,6 +404,7 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
             }
             if (textMatches(content, query, options)) {
                 matched.set(key, root);
+                this.rememberMainSearch(sorted, this.matchedRoots(sorted, matched), false);
                 this.sendMainHydrate(this.matchedRoots(sorted, matched), true);
             }
         }
@@ -328,7 +412,102 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
         if (generation !== this.contentSearchGeneration) {
             return;
         }
+        this.rememberMainSearch(sorted, this.matchedRoots(sorted, matched), true);
         this.sendMainHydrate(this.matchedRoots(sorted, matched), false);
+    }
+
+    private async publishPatchSearch(
+        generation: number,
+        sorted: TreeRoot[],
+        query: string,
+        options: { matchCase: boolean; matchWholeWord: boolean },
+    ): Promise<void> {
+        const previousVisible = new Set(this.lastMain.roots.map(root => contentKey(root.kind, root.id)));
+        const matched = new Map<string, TreeRoot>();
+        const toScan: TreeRoot[] = [];
+
+        for (const root of sorted) {
+            const key = contentKey(root.kind, root.id);
+            const titleMatch = textMatches(root.title, query, options);
+            const needsRescan = this.rootNeedsRescan(root);
+            if (!needsRescan && this.lastMainMatchKeys.has(key)) {
+                matched.set(key, root);
+                continue;
+            }
+            if (!needsRescan && this.lastMainRejectedKeys.has(key) && this.lastMainSearchComplete) {
+                continue;
+            }
+            if (titleMatch) {
+                matched.set(key, root);
+                continue;
+            }
+            if (previousVisible.has(key)) {
+                matched.set(key, root);
+            }
+            toScan.push(root);
+        }
+
+        this.rememberMainSearch(sorted, this.matchedRoots(sorted, matched), toScan.length === 0);
+        this.sendMainHydrate(this.matchedRoots(sorted, matched), toScan.length > 0);
+
+        for (const root of toScan) {
+            if (generation !== this.contentSearchGeneration) {
+                return;
+            }
+            const key = contentKey(root.kind, root.id);
+            const content = await this.contentForRoot(root);
+            if (generation !== this.contentSearchGeneration) {
+                return;
+            }
+            if (textMatches(content, query, options)) {
+                matched.set(key, root);
+            } else {
+                matched.delete(key);
+            }
+            this.rememberMainSearch(sorted, this.matchedRoots(sorted, matched), false);
+            this.sendMainHydrate(this.matchedRoots(sorted, matched), true);
+        }
+
+        if (generation !== this.contentSearchGeneration) {
+            return;
+        }
+        this.rememberMainSearch(sorted, this.matchedRoots(sorted, matched), true);
+        this.sendMainHydrate(this.matchedRoots(sorted, matched), false);
+    }
+
+    private rememberMainSearch(sorted: TreeRoot[], matched: TreeRoot[], complete: boolean): void {
+        this.lastMainSearch = searchCriteria(this.ui);
+        this.lastMainSearchKnown = true;
+        this.lastMainSearchComplete = complete;
+        this.lastMainMatchKeys = new Set(matched.map(root => contentKey(root.kind, root.id)));
+        this.lastMainRejectedKeys = complete
+            ? new Set(sorted.map(root => contentKey(root.kind, root.id)).filter(key => !this.lastMainMatchKeys.has(key)))
+            : this.lastMainRejectedKeys;
+        this.lastMainRootMeta = new Map(sorted.map(root => [contentKey(root.kind, root.id), this.rootScanStamp(root)]));
+    }
+
+    private rootScanStamp(root: TreeRoot): { modifiedAt: number; content: string } {
+        if (root.kind === 'plan') {
+            const plan = this.catalog.plans.find(item => item.id === root.id);
+            return {
+                modifiedAt: plan?.modifiedAt ?? root.modifiedAt,
+                content: plan?.content || '',
+            };
+        }
+        const chat = this.catalog.chats.find(item => item.id === root.id);
+        return {
+            modifiedAt: chat?.modifiedAt ?? root.modifiedAt,
+            content: '',
+        };
+    }
+
+    private rootNeedsRescan(root: TreeRoot): boolean {
+        const previous = this.lastMainRootMeta.get(contentKey(root.kind, root.id));
+        if (!previous) {
+            return true;
+        }
+        const next = this.rootScanStamp(root);
+        return previous.modifiedAt !== next.modifiedAt || previous.content !== next.content;
     }
 
     private async publishPinnedHydrate(generation: number): Promise<void> {
@@ -420,6 +599,7 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
         }
         void this.view.webview.postMessage({
             type: 'hydrate',
+            listUpdate: this.listUpdate,
             state: this.ui,
             roots: this.lastMain.roots,
             groups: this.lastMain.groups,
@@ -718,6 +898,11 @@ export class HistoryViewProvider implements vscode.WebviewViewProvider {
             .replace('{{CSP}}', csp)
             .replace('{{NONCE}}', nonce);
     }
+}
+
+function samePins(left: PinnedItem[], right: PinnedItem[]): boolean {
+    return left.length === right.length
+        && left.every((pin, index) => pinKey(pin.kind, pin.id) === pinKey(right[index].kind, right[index].id));
 }
 
 function getNonce(): string {

@@ -1,3 +1,4 @@
+import { createHistoryListDiff } from './historyListDiff';
 import { createHistorySelection } from './historySelection';
 
 export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
@@ -447,6 +448,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
   <script nonce="{{NONCE}}">
     const vscode = acquireVsCodeApi();
     const selection = (${createHistorySelection.toString()})();
+    const listDiff = (${createHistoryListDiff.toString()})();
     const saved = vscode.getState() || {};
     const state = {
       view: 'plans',
@@ -729,6 +731,9 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       const message = event.data;
       if (message.type === 'hydrate') {
         const incomingSearch = message.state && typeof message.state.search === 'string' ? message.state.search : '';
+        const prevMain = panelSnapshot(state);
+        const prevPinned = panelSnapshot(pinned);
+        const wasHydrated = hydrated;
         if (!(searchTouched && incomingSearch !== searchEl.value)) {
           const incomingView = (message.state && message.state.view) || state.view;
           if (incomingView !== state.view) {
@@ -780,7 +785,12 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
           lastPostedSearch = postedSearch();
         }
         hydrated = true;
-        render();
+        const listUpdate = message.listUpdate === 'patch' ? 'patch' : 'replace';
+        if (listUpdate === 'patch' && wasHydrated) {
+          patchRender(prevMain, prevPinned);
+        } else {
+          render();
+        }
         const hydratedView = (message.state && message.state.view) || state.view;
         if (lastHydratedView !== undefined && hydratedView !== lastHydratedView) {
           listEl.scrollTop = 0;
@@ -883,6 +893,15 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       searchFieldEl.classList.toggle('has-spinner', state.contentSearchPending);
     }
 
+    function panelSnapshot(panelState) {
+      return {
+        groupMode: panelState.groupMode,
+        roots: panelState.roots || [],
+        groups: panelState.groups || [],
+        error: panelState.error || '',
+      };
+    }
+
     function render() {
       renderPanel(main);
       const showPinned = pins.length > 0;
@@ -895,6 +914,44 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       selection.reconcile(pinnedPanel.id, showPinned ? visibleRows(pinnedPanel) : [], showPinned ? panelItems(pinnedPanel) : []);
       paintSelection();
       applyPinnedLayout();
+    }
+
+    function patchRender(prevMain, prevPinned) {
+      patchPanel(main, prevMain);
+      const showPinned = pins.length > 0;
+      const pinnedWasHidden = pinnedPanelEl.hidden;
+      pinnedPanelEl.hidden = !showPinned;
+      splitterEl.hidden = !showPinned;
+      if (showPinned) {
+        if (pinnedWasHidden) {
+          renderPanel(pinnedPanel);
+        } else {
+          patchPanel(pinnedPanel, prevPinned);
+        }
+      }
+      selection.reconcile(main.id, visibleRows(main), panelItems(main), state.contentSearchPending);
+      selection.reconcile(pinnedPanel.id, showPinned ? visibleRows(pinnedPanel) : [], showPinned ? panelItems(pinnedPanel) : []);
+      paintSelection();
+      applyPinnedLayout();
+    }
+
+    function patchPanel(panel, previous) {
+      renderHeader(panel);
+      if (panel.id === 'main') {
+        syncSearchControls();
+      }
+      const next = panelSnapshot(panel.state);
+      if (listDiff.panelNeedsReplace(previous, next)) {
+        renderPanel(panel);
+        return;
+      }
+      const grouped = panel.state.groupMode === 'projects' || panel.state.groupMode === 'all';
+      if (grouped) {
+        patchGroups(panel, panel.listEl, panel.state.groups || [], [], false);
+      } else {
+        patchRoots(panel, panel.listEl, panel.state.roots || [], [], false);
+      }
+      syncTitleTooltips(panel.listEl);
     }
 
     function renderPanel(panel) {
@@ -930,12 +987,232 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       syncTitleTooltips(panel.listEl);
     }
 
+    function keyedChildren(container) {
+      return Array.from(container.children).filter(child => child.dataset && child.dataset.key);
+    }
+
+    function reconcileKeyed(container, desired, insertBeforeNode) {
+      const existing = new Map();
+      for (const child of keyedChildren(container)) {
+        existing.set(child.dataset.key, child);
+      }
+      const keep = new Set(desired.map(item => item.key));
+      for (const [key, child] of existing) {
+        if (!keep.has(key)) {
+          child.remove();
+        }
+      }
+      desired.forEach((item, index) => {
+        let node = existing.get(item.key);
+        if (!node) {
+          node = item.create();
+        } else {
+          item.update(node);
+        }
+        const current = keyedChildren(container)[index];
+        if (current !== node) {
+          container.insertBefore(node, current || insertBeforeNode || null);
+        }
+      });
+    }
+
+    function patchGroups(panel, container, groups, parents, nested) {
+      reconcileKeyed(container, groups.map(group => ({
+        key: listDiff.groupPathKey([...parents, group.id]),
+        create: () => renderGroup(panel, group, nested, parents),
+        update: node => updateGroup(panel, node, group, nested, parents),
+      })));
+    }
+
+    function patchRoots(panel, container, roots, groups, nested) {
+      reconcileKeyed(container, roots.map(root => ({
+        key: listDiff.rootOccurrence(root, groups),
+        create: () => renderRoot(panel, root, nested, groups),
+        update: node => updateRoot(panel, node, root, nested, groups),
+      })));
+    }
+
+    function updateGroup(panel, wrap, group, nested, parents) {
+      const path = [...parents, group.id];
+      const header = wrap.firstElementChild;
+      const expanded = panel.state.projectExpanded[group.id] !== false;
+      if (header) {
+        header.className = nested ? 'row project-header nested' : 'row project-header';
+        const twistEl = header.querySelector('.twist');
+        if (twistEl) {
+          twistEl.textContent = expanded ? '▾' : '▸';
+        }
+        const title = header.querySelector('.title');
+        if (title) {
+          title.textContent = group.label;
+        }
+        syncGroupTags(header, group);
+        const date = header.querySelector('.date');
+        if (date) {
+          date.textContent = formatDate(group.modifiedAt);
+        }
+      }
+      if (!expanded) {
+        for (const child of keyedChildren(wrap)) {
+          child.remove();
+        }
+        return;
+      }
+      const rootKeys = new Set((group.roots || []).map(root => listDiff.rootOccurrence(root, path)));
+      const groupKeys = new Set((group.groups || []).map(child => listDiff.groupPathKey([...path, child.id])));
+      for (const child of keyedChildren(wrap)) {
+        if (child.dataset.node === 'root' && !rootKeys.has(child.dataset.key)) {
+          child.remove();
+        }
+        if (child.dataset.node === 'group' && !groupKeys.has(child.dataset.key)) {
+          child.remove();
+        }
+      }
+      const existing = new Map(keyedChildren(wrap).map(child => [child.dataset.key, child]));
+      const ordered = [];
+      for (const root of group.roots || []) {
+        const key = listDiff.rootOccurrence(root, path);
+        let node = existing.get(key);
+        if (!node) {
+          node = renderRoot(panel, root, nested, path);
+        } else {
+          updateRoot(panel, node, root, nested, path);
+        }
+        ordered.push(node);
+      }
+      for (const childGroup of group.groups || []) {
+        const key = listDiff.groupPathKey([...path, childGroup.id]);
+        let node = existing.get(key);
+        if (!node) {
+          node = renderGroup(panel, childGroup, true, path);
+        } else {
+          updateGroup(panel, node, childGroup, true, path);
+        }
+        ordered.push(node);
+      }
+      for (const node of ordered) {
+        wrap.appendChild(node);
+      }
+    }
+
+    function syncGroupTags(header, group) {
+      const workspace = header.querySelector('.workspace-tag');
+      if (group.workspace && !workspace) {
+        const tag = document.createElement('span');
+        tag.className = 'workspace-tag';
+        tag.textContent = 'workspace';
+        header.insertBefore(tag, header.querySelector('.date'));
+      } else if (!group.workspace && workspace) {
+        workspace.remove();
+      }
+      const remote = header.querySelector('.remote-tag');
+      if (group.remote && !remote) {
+        const tag = document.createElement('span');
+        tag.className = 'remote-tag';
+        tag.textContent = 'remote';
+        header.insertBefore(tag, header.querySelector('.date'));
+      } else if (!group.remote && remote) {
+        remote.remove();
+      }
+    }
+
+    function updateRoot(panel, wrap, root, nested, groups) {
+      const path = [groups, root.kind, root.id];
+      const row = wrap.firstElementChild;
+      const expanded = !!panel.state.expanded[root.kind + ':' + root.id];
+      if (row) {
+        row.className = nested ? 'row nested' : 'row';
+        updateRowContent(row, root, root.children.length ? (expanded ? '▾' : '▸') : '');
+      }
+      const childRows = Array.from(wrap.children).slice(1);
+      if (!expanded) {
+        for (const child of childRows) {
+          child.remove();
+        }
+        return;
+      }
+      const existing = new Map(childRows.map(child => [child.dataset.occurrence, child]));
+      const keep = new Set((root.children || []).map(child => listDiff.childOccurrence(child, path)));
+      for (const child of childRows) {
+        if (!keep.has(child.dataset.occurrence)) {
+          child.remove();
+        }
+      }
+      (root.children || []).forEach((child, index) => {
+        const key = listDiff.childOccurrence(child, path);
+        let node = existing.get(key);
+        if (!node) {
+          node = renderChild(panel, child, nested, path);
+        } else {
+          node.className = nested ? 'row child nested' : 'row child';
+          updateRowContent(node, child, '');
+        }
+        const current = wrap.children[index + 1];
+        if (current !== node) {
+          wrap.insertBefore(node, current || null);
+        }
+      });
+    }
+
+    function updateRowContent(row, item, twistText) {
+      const twistEl = row.querySelector('.twist');
+      if (twistEl) {
+        twistEl.textContent = twistText;
+      }
+      const icon = row.querySelector('.icon');
+      if (icon) {
+        const next = iconFor(item);
+        icon.className = next.className;
+        icon.innerHTML = next.innerHTML;
+      }
+      const title = row.querySelector('.title');
+      if (title) {
+        title.className = item.kind === 'chat' && item.archived ? 'title archived' : 'title';
+        title.textContent = item.title;
+      }
+      const date = row.querySelector('.date');
+      if (date) {
+        date.textContent = formatDate(item.modifiedAt);
+      }
+      row.dataset.kind = item.kind;
+      row.dataset.id = item.id;
+    }
+
+    function itemFromPath(panel, path) {
+      const groups = Array.isArray(path[0]) ? path[0] : [];
+      const roots = rootsForGroups(panel, groups);
+      const root = roots.find(item => item.kind === path[1] && item.id === path[2]);
+      if (!root) {
+        return undefined;
+      }
+      if (path.length < 5) {
+        return root;
+      }
+      return (root.children || []).find(item => item.kind === path[3] && item.id === path[4]);
+    }
+
+    function rootsForGroups(panel, groups) {
+      if (!groups.length) {
+        return panel.state.roots || [];
+      }
+      let list = panel.state.groups || [];
+      let group;
+      for (const id of groups) {
+        group = list.find(item => item.id === id);
+        list = group && group.groups ? group.groups : [];
+      }
+      return group && group.roots ? group.roots : [];
+    }
+
     function renderGroup(panel, group, nested, parents = []) {
       const path = [...parents, group.id];
       const wrap = document.createElement('div');
+      wrap.dataset.node = 'group';
+      wrap.dataset.key = listDiff.groupPathKey(path);
       const expanded = panel.state.projectExpanded[group.id] !== false;
       const header = document.createElement('div');
       header.className = nested ? 'row project-header nested' : 'row project-header';
+      header.dataset.groupId = group.id;
       header.appendChild(twist(expanded ? '▾' : '▸'));
       header.appendChild(titleEl(group.label));
       if (group.workspace) {
@@ -953,7 +1230,9 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       header.appendChild(dateEl(group.modifiedAt));
       header.addEventListener('click', event => {
         if (event.ctrlKey || event.shiftKey) return;
-        panel.state.projectExpanded[group.id] = !expanded;
+        const groupId = header.dataset.groupId;
+        const open = panel.state.projectExpanded[groupId] !== false;
+        panel.state.projectExpanded[groupId] = !open;
         persistAndRender();
       });
       wrap.appendChild(header);
@@ -971,6 +1250,8 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
     function renderRoot(panel, root, nested, groups = []) {
       const path = [groups, root.kind, root.id];
       const wrap = document.createElement('div');
+      wrap.dataset.node = 'root';
+      wrap.dataset.key = listDiff.rootOccurrence(root, groups);
       const row = document.createElement('div');
       row.className = nested ? 'row nested' : 'row';
       const expanded = !!panel.state.expanded[root.kind + ':' + root.id];
@@ -978,14 +1259,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       row.appendChild(iconFor(root));
       row.appendChild(titleEl(root.title, root.kind === 'chat' && root.archived));
       row.appendChild(dateEl(root.modifiedAt));
-      bindRow(panel, row, root, path, event => {
-        if (event.target.closest('.twist') && root.children.length) {
-          panel.state.expanded[root.kind + ':' + root.id] = !expanded;
-          persistAndRender();
-          return;
-        }
-        vscode.postMessage({ type: 'open', kind: root.kind, id: root.id, uri: root.uri });
-      });
+      bindRow(panel, row, root, path);
       wrap.appendChild(row);
       if (expanded) {
         for (const child of root.children) {
@@ -1002,9 +1276,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       row.appendChild(iconFor(child));
       row.appendChild(titleEl(child.title, child.kind === 'chat' && child.archived));
       row.appendChild(dateEl(child.modifiedAt));
-      bindRow(panel, row, child, [...path, child.kind, child.id], () => {
-        vscode.postMessage({ type: 'open', kind: child.kind, id: child.id, uri: child.uri });
-      });
+      bindRow(panel, row, child, [...path, child.kind, child.id]);
       return row;
     }
 
@@ -1046,7 +1318,22 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
       if (selection.clear()) paintSelection();
     }
 
-    function bindRow(panel, row, item, path, onClick) {
+    function activateRow(panel, row, event) {
+      const path = JSON.parse(row.dataset.occurrence);
+      const live = itemFromPath(panel, path);
+      if (!live) {
+        return;
+      }
+      if (path.length === 3 && event.target.closest('.twist') && (live.children || []).length) {
+        const key = live.kind + ':' + live.id;
+        panel.state.expanded[key] = !panel.state.expanded[key];
+        persistAndRender();
+        return;
+      }
+      vscode.postMessage({ type: 'open', kind: live.kind, id: live.id, uri: live.uri });
+    }
+
+    function bindRow(panel, row, item, path) {
       row.dataset.kind = item.kind;
       row.dataset.id = item.id;
       row.dataset.occurrence = JSON.stringify(path);
@@ -1067,7 +1354,7 @@ export const HISTORY_VIEW_TEMPLATE = /* html */ `<!DOCTYPE html>
           paintSelection();
         }
         if (!event.ctrlKey && !event.shiftKey) {
-          onClick(event);
+          activateRow(panel, row, event);
         }
       });
       row.addEventListener('contextmenu', () => {
